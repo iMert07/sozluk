@@ -50,7 +50,8 @@
                             </svg>
                             <h1 class="text-xl font-bold" data-key="title">Orum Dili</h1>
                         </div>
-                        <nav class="hidden md:flex items-center gap-8">
+                        <nav class="hidden md:flex items-center gap-6">
+                            <a class="text-base font-bold text-primary hover:opacity-80 transition-opacity cursor-pointer flex items-center gap-1" onclick="showLearnPage()" data-key="nav_learn">Öğren</a>
                             <a class="text-base font-medium hover:text-primary transition-colors cursor-pointer" onclick="showStatsPage()" data-key="nav_stats">Harf Dağılımı</a>
                             <a class="text-base font-medium hover:text-primary transition-colors cursor-pointer" onclick="showEtyPage()" data-key="nav_ety">Köken Dağılımı</a>
                             <a class="text-base font-medium hover:text-primary transition-colors cursor-pointer" onclick="showFiillerPage()" data-key="nav_fiiller">Fiiller</a>
@@ -89,6 +90,7 @@
                 </div>
             </div>
             <div id="mobile-menu" class="md:hidden hidden bg-subtle-light dark:bg-subtle-dark border-b border-subtle-light dark:border-subtle-dark py-2 px-4 shadow-md">
+                <a class="block text-base font-bold text-primary transition-colors cursor-pointer px-4 py-2" onclick="showLearnPage(); toggleMobileMenu();" data-key="nav_learn">Öğren</a>
                 <a class="block text-base font-medium hover:text-primary transition-colors cursor-pointer px-4 py-2" onclick="showStatsPage(); toggleMobileMenu();" data-key="nav_stats">Harf Dağılımı</a>
                 <a class="block text-base font-medium hover:text-primary transition-colors cursor-pointer px-4 py-2" onclick="showEtyPage(); toggleMobileMenu();" data-key="nav_ety">Köken Dağılımı</a>
                 <a class="block text-base font-medium hover:text-primary transition-colors cursor-pointer px-4 py-2" onclick="showFiillerPage(); toggleMobileMenu();" data-key="nav_fiiller">Fiiller</a>
@@ -112,6 +114,52 @@
                     <div id="suggestions-container" class="absolute top-full left-0 right-0 z-30 mt-2 rounded-lg sm:rounded-xl bg-subtle-light dark:bg-subtle-dark border border-subtle-light dark:border-subtle-dark shadow-xl hidden overflow-hidden">
                         <div id="suggestions" class="max-h-[20rem] overflow-y-auto p-2"></div>
                     </div>
+                </div>
+
+                <!-- ==================== YENİ: ÖĞREN / OYUN BÖLÜMÜ ==================== -->
+                <div id="learn-section" class="hidden animate-fade-in">
+                    <!-- Üst Durum Çubuğu -->
+                    <div class="bg-primary text-white rounded-2xl p-6 mb-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-4 border-[#0d73a8]">
+                        <div>
+                            <span class="text-xs font-bold uppercase tracking-wider opacity-85">Orum Dili Öğrenme Yolu</span>
+                            <h2 class="text-2xl sm:text-3xl font-bold mt-1">Eğlenerek Öğren</h2>
+                            <p class="text-sm opacity-90 mt-1">Özel Orum harflerini ve sözlükteki kelimeleri düğümlere tıklayarak keşfet.</p>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <div class="bg-white/15 border border-white/25 rounded-xl px-4 py-2 text-center">
+                                <div class="text-[11px] uppercase font-bold opacity-80">XP</div>
+                                <div id="learn-xp" class="text-xl font-bold">0</div>
+                            </div>
+                            <div class="bg-white/15 border border-white/25 rounded-xl px-4 py-2 text-center">
+                                <div class="text-[11px] uppercase font-bold opacity-80">Akçe</div>
+                                <div id="learn-coins" class="text-xl font-bold">0</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Hızlı Alfabe & Sınırsız Pratik -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-8">
+                        <div class="flex gap-2">
+                            <button onclick="toggleAlphabetGuide()" class="px-4 py-2 rounded-xl bg-subtle-light dark:bg-subtle-dark border border-subtle-light dark:border-subtle-dark hover:border-primary font-bold text-sm transition-colors">
+                                Alfabe Rehberi
+                            </button>
+                            <button onclick="startEndlessPractice()" class="px-4 py-2 rounded-xl bg-primary/15 text-primary border border-primary/30 hover:bg-primary hover:text-white font-bold text-sm transition-colors">
+                                Sınırsız Kelime Pratiği
+                            </button>
+                        </div>
+                        <button onclick="resetLearnProgress()" class="text-xs text-muted-light dark:text-muted-dark hover:text-red-500 transition-colors">
+                            İlerlemeyi Sıfırla
+                        </button>
+                    </div>
+
+                    <!-- Açılır/Kapanır Alfabe Rehberi -->
+                    <div id="alphabet-guide-panel" class="hidden mb-8 p-5 bg-subtle-light dark:bg-subtle-dark rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm animate-fade-in">
+                        <h3 class="font-bold text-primary mb-3">Orum Alfabesi Dönüşüm Tablosu</h3>
+                        <div id="alphabet-guide-grid" class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-10 gap-2"></div>
+                    </div>
+
+                    <!-- Kıvrımlı Düğüm Yolu -->
+                    <div id="orum-path-container" class="py-6 flex flex-col items-center gap-8"></div>
                 </div>
 
                 <div id="alphabet-section" class="hidden">
@@ -153,6 +201,40 @@
                 <div id="result" class="mb-8 md:mb-12"></div>
             </div>
         </main>
+    </div>
+
+    <!-- ==================== QUIZ MODAL (Tur İçi 3 Can) ==================== -->
+    <div id="orum-quiz-modal" class="fixed inset-0 z-50 bg-background-light dark:bg-background-dark flex flex-col hidden">
+        <div class="border-b border-subtle-light dark:border-subtle-dark px-4 sm:px-8 py-4">
+            <div class="max-w-3xl mx-auto flex items-center gap-4">
+                <button onclick="closeOrumQuiz()" class="p-2 rounded-full hover:bg-subtle-light dark:hover:bg-subtle-dark transition-colors" title="Kapat">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+                <div class="flex-1 h-3 bg-subtle-light dark:bg-subtle-dark rounded-full overflow-hidden">
+                    <div id="orum-quiz-progress" class="h-full w-0 bg-primary rounded-full transition-all duration-300"></div>
+                </div>
+                <div class="inline-flex items-center gap-1.5 font-bold text-red-500">
+                    <span>❤️</span>
+                    <span id="orum-quiz-hearts">3</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto px-4 sm:px-8 py-8 sm:py-12">
+            <div id="orum-quiz-body" class="max-w-2xl mx-auto space-y-6 animate-fade-in"></div>
+        </div>
+
+        <div id="orum-quiz-footer" class="border-t border-subtle-light dark:border-subtle-dark bg-subtle-light/50 dark:bg-subtle-dark/50 px-4 sm:px-8 py-4">
+            <div class="max-w-3xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div id="orum-quiz-feedback" class="text-center sm:text-left">
+                    <div id="orum-quiz-feedback-title" class="font-bold text-lg"></div>
+                    <div id="orum-quiz-feedback-sub" class="text-sm opacity-85"></div>
+                </div>
+                <button id="orum-quiz-action-btn" onclick="triggerOrumQuizAction()" disabled class="w-full sm:w-auto px-8 py-3 rounded-xl font-bold bg-primary text-white border-b-4 border-[#0d73a8] disabled:opacity-40 disabled:cursor-not-allowed transition-all">
+                    Kontrol Et
+                </button>
+            </div>
+        </div>
     </div>
 
     <div id="feedbackModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 hidden">
