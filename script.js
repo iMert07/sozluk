@@ -67,11 +67,35 @@ function tightenGlobalSpacing() {
         const el = document.getElementById(id);
         if (!el) return;
         el.classList.remove('mt-8', 'mt-10', 'mt-12', 'mb-8', 'mb-10', 'mb-12', 'my-8', 'my-10', 'my-12', 'pt-8', 'pt-10', 'pt-12');
-        el.style.marginTop = id === 'welcome-box' ? '0.5rem' : '0.75rem';
+        el.style.marginTop = id === 'welcome-box' ? '0.5rem' : (id === 'learn-section' ? '0px' : '0.75rem');
         if (id === 'learn-section') {
-            el.style.paddingTop = '0.25rem';
+            el.style.paddingTop = '0px';
         }
     });
+}
+
+// #alphabet-list kutusunu (ve etrafındaki çerçeve/boşluğu) gizlemek/göstermek için yardımcı
+function toggleAlphabetHeaderBox(show) {
+    const list = document.getElementById('alphabet-list');
+    if (!list) return;
+    if (show) {
+        list.style.display = '';
+        list.classList.remove('hidden');
+        if (list.parentElement && list.parentElement.id !== 'alphabet-section') {
+            list.parentElement.style.display = '';
+            list.parentElement.classList.remove('hidden');
+        }
+    } else {
+        list.innerHTML = '';
+        list.style.display = 'none';
+        list.classList.add('hidden');
+        // Eğer #alphabet-list ayrı bir çerçeve div'i içindeyse onu da gizle
+        const parent = list.parentElement;
+        if (parent && parent.id !== 'alphabet-section' && !parent.querySelector('#letter-results') && !parent.querySelector('#alphabet-pagination')) {
+            parent.style.display = 'none';
+            parent.classList.add('hidden');
+        }
+    }
 }
 
 // ==================== ULUSLARARASI LATİN TABLOSU ====================
@@ -372,6 +396,7 @@ function initButtons() {
             } else if (activeTypeFilter) {
                 showTypeWordList(activeTypeFilter, activeTypeTitle, currentTypePage, true);
             } else if (currentSelectedLetter) {
+                toggleAlphabetHeaderBox(true);
                 renderAlphabet();
                 showLetterResults(currentSelectedLetter, currentLetterPage);
             }
@@ -521,6 +546,7 @@ function showPage(pageId, fromHash = false) {
 function showKelimelerPage(letter = "A", page = 0, fromHash = false) { 
     hideAllSections(); 
     document.getElementById('alphabet-section').classList.remove('hidden'); 
+    toggleAlphabetHeaderBox(true);
     currentSelectedLetter = letter; 
     currentLetterPage = page;
     renderAlphabet(); 
@@ -699,19 +725,8 @@ function showLengthWordList(targetLength, page = 0, fromHash = false, mode = 'ha
     const section = document.getElementById('alphabet-section');
     section.classList.remove('hidden');
 
-    const list = document.getElementById('alphabet-list');
-    if (list) {
-        let rawLabel = '';
-        if (mode === 'birlikte') {
-            const [h, hc] = String(targetLength).split('-');
-            rawLabel = `${h} Harf ${hc} Hece Kelimeler`;
-        } else {
-            rawLabel = mode === 'hece' ? `${targetLength} Heceli Kelimeler` : `${targetLength} Harfli Kelimeler`;
-        }
-        const labelText = isGreek ? convertToGreek(rawLabel) : rawLabel;
-        const backText = isGreek ? convertToGreek("Geri Dön") : "Geri Dön";
-        list.innerHTML = `<div class="col-span-full py-2 px-4 text-center font-bold text-primary text-lg flex flex-wrap items-center justify-center gap-4"><span>${labelText}</span><button onclick="showLengthPage()" class="text-xs bg-muted-light/20 px-3 py-1 rounded-lg hover:bg-primary hover:text-white transition-colors">${backText}</button></div>`;
-    }
+    // Geri dön butonu ve çerçeve kutusunu gizle
+    toggleAlphabetHeaderBox(false);
 
     const resultsDiv = document.getElementById('letter-results');
     const pagDiv = document.getElementById('alphabet-pagination');
@@ -771,13 +786,9 @@ function showTypeWordList(targetType, titleName, page = 0, fromHash = false) {
 
     const section = document.getElementById('alphabet-section');
     section.classList.remove('hidden');
-    
-    const list = document.getElementById('alphabet-list');
-    if (list) {
-        const labelText = isGreek ? convertToGreek(titleName) : titleName;
-        const backText = isGreek ? convertToGreek("Geri Dön") : "Geri Dön";
-        list.innerHTML = `<div class="col-span-full py-2 px-4 text-center font-bold text-primary text-lg flex flex-wrap items-center justify-center gap-4"><span>${labelText}</span><button onclick="showPage('home')" class="text-xs bg-muted-light/20 px-3 py-1 rounded-lg hover:bg-primary hover:text-white transition-colors">${backText}</button></div>`;
-    }
+
+    // Geri dön butonu ve çerçeve kutusunu gizle
+    toggleAlphabetHeaderBox(false);
     
     const resultsDiv = document.getElementById('letter-results'); 
     const pagDiv = document.getElementById('alphabet-pagination');
@@ -905,13 +916,9 @@ function showEtymologyWordList(originName, page = 0, fromHash = false) {
 
     const section = document.getElementById('alphabet-section');
     section.classList.remove('hidden');
-    
-    const list = document.getElementById('alphabet-list');
-    if (list) {
-        const labelText = isGreek ? convertToGreek("Köken: " + originName) : ("Köken: " + originName);
-        const backText = isGreek ? convertToGreek("Geri Dön") : "Geri Dön";
-        list.innerHTML = `<div class="col-span-full py-2 px-4 text-center font-bold text-primary text-lg flex flex-wrap items-center justify-center gap-4"><span>${labelText}</span><button onclick="showEtyPage()" class="text-xs bg-muted-light/20 px-3 py-1 rounded-lg hover:bg-primary hover:text-white transition-colors">${backText}</button></div>`;
-    }
+
+    // Geri dön butonu ve çerçeve kutusunu gizle
+    toggleAlphabetHeaderBox(false);
     
     const resultsDiv = document.getElementById('letter-results'); 
     const pagDiv = document.getElementById('alphabet-pagination');
@@ -1254,13 +1261,24 @@ function showLearnPage(fromHash = false) {
     const learnSec = document.getElementById('learn-section');
     if (learnSec) {
         learnSec.classList.remove('hidden');
+        learnSec.style.setProperty('margin-top', '0px', 'important');
+        learnSec.style.setProperty('padding-top', '0px', 'important');
 
-        learnSec.querySelectorAll('div').forEach(el => {
+        // İçerideki tüm boş kapsayıcı ve gizlenmiş mavi başlık kutularının boşluğunu tamamen sıfırla
+        learnSec.querySelectorAll('div, section, header').forEach(el => {
             if (el.id === 'orum-endless-tests-bar' || el.id === 'orum-path-container') return;
-            if (el.querySelector('#orum-path-container') || el.querySelector('#orum-endless-tests-bar')) return;
             const txt = (el.textContent || '').toLocaleLowerCase('tr-TR');
             if (txt.includes('eğlenerek öğren') && txt.includes('düğümlere tıklayarak')) {
-                el.style.display = 'none';
+                el.style.setProperty('display', 'none', 'important');
+                el.style.setProperty('margin', '0px', 'important');
+                el.style.setProperty('padding', '0px', 'important');
+                return;
+            }
+            if (el.querySelector('#orum-path-container') || el.querySelector('#orum-endless-tests-bar')) {
+                el.style.setProperty('margin-top', '0px', 'important');
+                el.style.setProperty('padding-top', '0px', 'important');
+                el.style.setProperty('row-gap', '0px', 'important');
+                el.style.setProperty('gap', '0px', 'important');
             }
         });
     }
@@ -1270,6 +1288,9 @@ function showLearnPage(fromHash = false) {
         const txt = (btn.textContent || '').toLocaleLowerCase('tr-TR');
         if (txt.includes('alfabe rehberi') || txt.includes('sınırsız') || txt.includes('ilerlemeyi sıfırla') || txt.includes('sıfırla')) {
             btn.classList.add('hidden');
+            if (btn.parentElement && btn.parentElement.children.length === 1) {
+                btn.parentElement.style.setProperty('display', 'none', 'important');
+            }
         }
     });
 
@@ -1278,6 +1299,21 @@ function showLearnPage(fromHash = false) {
 
     syncLearnUI();
     renderEndlessTestsBar();
+
+    // Testler çubuğu ile arama kutusu arasındaki olası tüm boşlukları kesin olarak sıfırla
+    const bar = document.getElementById('orum-endless-tests-bar');
+    if (bar) {
+        bar.style.setProperty('margin-top', '0px', 'important');
+        bar.style.setProperty('padding-top', '0px', 'important');
+        let p = bar.parentElement;
+        while (p && p.id !== 'learn-section') {
+            p.style.setProperty('margin-top', '0px', 'important');
+            p.style.setProperty('padding-top', '0px', 'important');
+            p.style.setProperty('gap', '0px', 'important');
+            p = p.parentElement;
+        }
+    }
+
     renderOrumPath();
     if (!fromHash) setRoute('ogren');
 }
