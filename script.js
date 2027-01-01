@@ -26,6 +26,80 @@ const PAGE_SIZE = 36;
 const customAlphabet = "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVXYZ".split("");
 const latinToGreekMap = { "a":"Α","A":"Α", "b":"Β","B":"Β", "c":"J","C":"J", "ç":"C","Ç":"C", "d":"D","D":"D", "e":"Ε","E":"Ε", "f":"F","F":"F", "g":"G","G":"G", "ğ":"Γ","Ğ":"Γ", "h":"Η","H":"Η", "ı":"Ь","I":"Ь", "i":"Ͱ","İ":"Ͱ", "j":"Σ","J":"Σ", "k":"Κ","K":"Κ", "l":"L","L":"L", "m":"Μ","M":"Μ", "n":"Ν","N":"Ν", "o":"Q","O":"Q", "ö":"Ω","Ö":"Ω", "p":"Π","P":"Π", "r":"Ρ","R":"Ρ", "s":"S","S":"S", "ş":"Ш","Ş":"Ш", "t":"Τ","T":"Τ", "u":"U","U":"U", "ü":"Υ","Ü":"Υ", "v":"V","V":"V", "x":"Ψ","X":"Ψ", "y":"R","Y":"R", "z":"Ζ","Z":"Z" };
 
+// ==================== SES EFEKTLERİ VE KALP KIRILMA ANİMASYONU ====================
+let audioCtx = null;
+
+function ensureQuizFXStyles() {
+    if (document.getElementById('orum-quiz-fx-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'orum-quiz-fx-styles';
+    style.textContent = `
+        @keyframes orumHeartBreak {
+            0%   { transform: scale(1) rotate(0deg); }
+            20%  { transform: scale(1.35) rotate(-14deg); }
+            40%  { transform: scale(1.25) rotate(14deg); }
+            60%  { transform: scale(1.1) rotate(-8deg); }
+            80%  { transform: scale(1.05) rotate(6deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+        .orum-heart-break {
+            display: inline-block;
+            animation: orumHeartBreak 0.55s ease-in-out;
+        }
+    `;
+    document.head.appendChild(style);
+}
+
+function playFeedbackSound(isCorrect) {
+    try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+        const gain = audioCtx.createGain();
+        gain.connect(audioCtx.destination);
+
+        if (isCorrect) {
+            // Doğru sesi: yukarı çıkan neşeli iki nota
+            const osc1 = audioCtx.createOscillator();
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(523.25, now); // C5
+            osc1.frequency.setValueAtTime(659.25, now + 0.09); // E5
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+            osc1.connect(gain);
+            osc1.start(now);
+            osc1.stop(now + 0.28);
+        } else {
+            // Yanlış sesi: aşağı inen yumuşak hata tonu
+            const osc = audioCtx.createOscillator();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(280, now);
+            osc.frequency.exponentialRampToValueAtTime(160, now + 0.24);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+            osc.connect(gain);
+            osc.start(now);
+            osc.stop(now + 0.26);
+        }
+    } catch (e) {
+        // Ses çalınamazsa sessizce geç
+    }
+}
+
+function triggerHeartBreakAnimation() {
+    ensureQuizFXStyles();
+    const heartsEl = document.getElementById('orum-quiz-hearts');
+    if (heartsEl && heartsEl.parentElement) {
+        const container = heartsEl.parentElement;
+        container.classList.remove('orum-heart-break');
+        void container.offsetWidth; // Animasyonu yeniden tetikle
+        container.classList.add('orum-heart-break');
+    }
+}
+
 // İstatistik ve uzunluk/hece hesaplamalarında tire (-) ve sonrasını yok say
 function getCountableText(str) {
     if (!str) return "";
@@ -45,7 +119,6 @@ function normalizeCircumflex(str) {
 
 // ==================== GLOBAL BOŞLUK DARALTMA (TÜM SİTE) ====================
 function tightenGlobalSpacing() {
-    // 1. Arama kutusunun sarmalayıcısı
     const searchInput = document.getElementById('searchInput');
     if (searchInput) {
         let p = searchInput.parentElement;
@@ -55,21 +128,21 @@ function tightenGlobalSpacing() {
                 p.style.paddingTop = '1rem';
                 p.style.paddingBottom = '1.5rem';
             } else if (p.classList.contains('relative')) {
-                p.style.marginBottom = '1rem';
+                p.style.marginBottom = '0.75rem';
                 p.style.marginTop = '0';
             }
             p = p.parentElement;
         }
     }
 
-    // 2. Tüm ana bölümlerin üst/alt boşluklarını daralt
     ['welcome-box', 'stats-card', 'random-word-card', 'alphabet-section', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
-        el.classList.remove('mt-8', 'mt-10', 'mt-12', 'mb-8', 'mb-10', 'mb-12', 'my-8', 'my-10', 'my-12', 'pt-8', 'pt-10', 'pt-12');
+        el.classList.remove('mt-8', 'mt-10', 'mt-12', 'mb-8', 'mb-10', 'mb-12', 'my-8', 'my-10', 'my-12', 'pt-8', 'pt-10', 'pt-12', 'space-y-8', 'space-y-6', 'space-y-4');
         el.style.marginTop = id === 'welcome-box' ? '0.5rem' : (id === 'learn-section' ? '0px' : '0.75rem');
         if (id === 'learn-section') {
-            el.style.paddingTop = '0px';
+            el.style.setProperty('margin-top', '0px', 'important');
+            el.style.setProperty('padding-top', '0px', 'important');
         }
     });
 }
@@ -89,7 +162,6 @@ function toggleAlphabetHeaderBox(show) {
         list.innerHTML = '';
         list.style.display = 'none';
         list.classList.add('hidden');
-        // Eğer #alphabet-list ayrı bir çerçeve div'i içindeyse onu da gizle
         const parent = list.parentElement;
         if (parent && parent.id !== 'alphabet-section' && !parent.querySelector('#letter-results') && !parent.querySelector('#alphabet-pagination')) {
             parent.style.display = 'none';
@@ -202,9 +274,8 @@ function updateHomeLearnBanner() {
 
     banner.innerHTML = `
         <div class="space-y-1">
-            <div class="text-[11px] font-bold uppercase tracking-wider opacity-90">${conv('ORUM DİLİ ÖĞRENME YOLU')}</div>
             <div class="text-2xl sm:text-3xl font-bold leading-tight">${conv('Eğlenerek Öğren')}</div>
-            <div class="text-xs sm:text-sm opacity-90">${conv('Özel Orum harflerini ve sözlükteki kelimeleri düğümlere tıklayarak keşfet.')}</div>
+            <div class="text-xs sm:text-sm opacity-90">${conv('Orum Dili harflerini kelimelerini keşfetmek için tıkla!')}</div>
         </div>
         <div class="shrink-0 bg-white/15 border border-white/30 px-4 py-2 rounded-xl font-bold text-sm sm:text-base whitespace-nowrap">
             ${conv(ptsText)}
@@ -677,14 +748,14 @@ function renderLengthStats() {
 
     container.innerHTML = `
         <div class="col-span-full mb-5 flex flex-wrap justify-center items-center gap-3 select-none">
-            <div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2">
-                <button onclick="setLenMode('harf')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${mode === 'harf' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_harf}</button>
-                <button onclick="setLenMode('hece')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${mode === 'hece' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_hece}</button>
-                <button onclick="setLenMode('birlikte')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${mode === 'birlikte' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_birlikte}</button>
+            <div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2 h-[52px]">
+                <button onclick="setLenMode('harf')" class="h-10 px-4 flex items-center justify-center rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${mode === 'harf' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_harf}</button>
+                <button onclick="setLenMode('hece')" class="h-10 px-4 flex items-center justify-center rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${mode === 'hece' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_hece}</button>
+                <button onclick="setLenMode('birlikte')" class="h-10 px-4 flex items-center justify-center rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${mode === 'birlikte' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_birlikte}</button>
             </div>
-            <div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2">
-                <button onclick="setLenSort('length')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${lenSortConfig.key === 'length' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_uzunluk}</button>
-                <button onclick="setLenSort('count')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${lenSortConfig.key === 'count' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_adet}</button>
+            <div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2 h-[52px]">
+                <button onclick="setLenSort('length')" class="h-10 px-4 flex items-center justify-center rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${lenSortConfig.key === 'length' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_uzunluk}</button>
+                <button onclick="setLenSort('count')" class="h-10 px-4 flex items-center justify-center rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${lenSortConfig.key === 'count' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_adet}</button>
                 <div class="h-8 w-[1px] bg-foreground-light/10 dark:bg-foreground-dark/10 mx-1"></div>
                 <button onclick="toggleLenDirection()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-primary text-white shadow-md"><span class="text-xl font-bold">${lenSortConfig.direction === 'asc' ? '↓' : '↑'}</span></button>
             </div>
@@ -725,7 +796,6 @@ function showLengthWordList(targetLength, page = 0, fromHash = false, mode = 'ha
     const section = document.getElementById('alphabet-section');
     section.classList.remove('hidden');
 
-    // Geri dön butonu ve çerçeve kutusunu gizle
     toggleAlphabetHeaderBox(false);
 
     const resultsDiv = document.getElementById('letter-results');
@@ -787,7 +857,6 @@ function showTypeWordList(targetType, titleName, page = 0, fromHash = false) {
     const section = document.getElementById('alphabet-section');
     section.classList.remove('hidden');
 
-    // Geri dön butonu ve çerçeve kutusunu gizle
     toggleAlphabetHeaderBox(false);
     
     const resultsDiv = document.getElementById('letter-results'); 
@@ -889,7 +958,7 @@ function renderEtymologyStats() {
     const t_adet = isGreek ? convertToGreek('Adet') : 'Adet';
     const t_oran = isGreek ? convertToGreek('Oran') : 'Oran';
     
-    container.innerHTML = `<div class="col-span-full mb-5 flex justify-center items-center select-none"><div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2"><button onclick="setEtySort('label')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${etySortConfig.key === 'label' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_dil}</button><button onclick="setEtySort('count')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${etySortConfig.key === 'count' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_adet}</button><div class="h-8 w-[1px] bg-foreground-light/10 dark:bg-foreground-dark/10 mx-1"></div><button onclick="toggleEtyDirection()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-primary text-white shadow-md"><span class="text-xl font-bold">${etySortConfig.direction === 'asc' ? '↓' : '↑'}</span></button></div></div>`;
+    container.innerHTML = `<div class="col-span-full mb-5 flex justify-center items-center select-none"><div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2 h-[52px]"><button onclick="setEtySort('label')" class="h-10 px-4 flex items-center justify-center rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${etySortConfig.key === 'label' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_dil}</button><button onclick="setEtySort('count')" class="h-10 px-4 flex items-center justify-center rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${etySortConfig.key === 'count' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_adet}</button><div class="h-8 w-[1px] bg-foreground-light/10 dark:bg-foreground-dark/10 mx-1"></div><button onclick="toggleEtyDirection()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-primary text-white shadow-md"><span class="text-xl font-bold">${etySortConfig.direction === 'asc' ? '↓' : '↑'}</span></button></div></div>`;
     
     etyData.forEach(item => {
         const box = document.createElement('div'); 
@@ -917,7 +986,6 @@ function showEtymologyWordList(originName, page = 0, fromHash = false) {
     const section = document.getElementById('alphabet-section');
     section.classList.remove('hidden');
 
-    // Geri dön butonu ve çerçeve kutusunu gizle
     toggleAlphabetHeaderBox(false);
     
     const resultsDiv = document.getElementById('letter-results'); 
@@ -1024,7 +1092,7 @@ function renderAlphabetStats() {
     const t_basta = isGreek ? convertToGreek('Başta') : 'Başta';
     const t_toplam = isGreek ? convertToGreek('Toplam') : 'Toplam';
     
-    container.innerHTML = `<div class="col-span-full mb-5 flex justify-center items-center select-none"><div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2"><div class="flex gap-1"><button onclick="setSortKey('harf')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${sortConfig.key === 'harf' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_harf}</button><button onclick="setSortKey('başta')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${sortConfig.key === 'başta' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_basta}</button><button onclick="setSortKey('toplam')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${sortConfig.key === 'toplam' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_toplam}</button></div><div class="h-8 w-[1px] bg-foreground-light/10 dark:bg-foreground-dark/10 mx-1"></div><button onclick="toggleSortDirection()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-primary text-white shadow-md"><span class="text-xl font-bold">${sortConfig.direction === 'asc' ? '↓' : '↑'}</span></button></div></div>`;
+    container.innerHTML = `<div class="col-span-full mb-5 flex justify-center items-center select-none"><div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2 h-[52px]"><div class="flex gap-1"><button onclick="setSortKey('harf')" class="h-10 px-4 flex items-center justify-center rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${sortConfig.key === 'harf' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_harf}</button><button onclick="setSortKey('başta')" class="h-10 px-4 flex items-center justify-center rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${sortConfig.key === 'başta' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_basta}</button><button onclick="setSortKey('toplam')" class="h-10 px-4 flex items-center justify-center rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${sortConfig.key === 'toplam' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_toplam}</button></div><div class="h-8 w-[1px] bg-foreground-light/10 dark:bg-foreground-dark/10 mx-1"></div><button onclick="toggleSortDirection()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-primary text-white shadow-md"><span class="text-xl font-bold">${sortConfig.direction === 'asc' ? '↓' : '↑'}</span></button></div></div>`;
     
     statsData.forEach(item => {
         const box = document.createElement('div'); 
@@ -1264,11 +1332,10 @@ function showLearnPage(fromHash = false) {
         learnSec.style.setProperty('margin-top', '0px', 'important');
         learnSec.style.setProperty('padding-top', '0px', 'important');
 
-        // İçerideki tüm boş kapsayıcı ve gizlenmiş mavi başlık kutularının boşluğunu tamamen sıfırla
         learnSec.querySelectorAll('div, section, header').forEach(el => {
             if (el.id === 'orum-endless-tests-bar' || el.id === 'orum-path-container') return;
             const txt = (el.textContent || '').toLocaleLowerCase('tr-TR');
-            if (txt.includes('eğlenerek öğren') && txt.includes('düğümlere tıklayarak')) {
+            if (txt.includes('eğlenerek öğren') && (txt.includes('düğümlere tıklayarak') || txt.includes('keşfetmek için'))) {
                 el.style.setProperty('display', 'none', 'important');
                 el.style.setProperty('margin', '0px', 'important');
                 el.style.setProperty('padding', '0px', 'important');
@@ -1287,20 +1354,21 @@ function showLearnPage(fromHash = false) {
     document.querySelectorAll('#learn-section button').forEach(btn => {
         const txt = (btn.textContent || '').toLocaleLowerCase('tr-TR');
         if (txt.includes('alfabe rehberi') || txt.includes('sınırsız') || txt.includes('ilerlemeyi sıfırla') || txt.includes('sıfırla')) {
-            btn.classList.add('hidden');
+            btn.style.setProperty('display', 'none', 'important');
             if (btn.parentElement && btn.parentElement.children.length === 1) {
                 btn.parentElement.style.setProperty('display', 'none', 'important');
+                btn.parentElement.style.setProperty('margin', '0px', 'important');
+                btn.parentElement.style.setProperty('padding', '0px', 'important');
             }
         }
     });
 
     const coinsEl = document.getElementById('learn-coins');
-    if (coinsEl && coinsEl.parentElement) coinsEl.parentElement.classList.add('hidden');
+    if (coinsEl && coinsEl.parentElement) coinsEl.parentElement.style.setProperty('display', 'none', 'important');
 
     syncLearnUI();
     renderEndlessTestsBar();
 
-    // Testler çubuğu ile arama kutusu arasındaki olası tüm boşlukları kesin olarak sıfırla
     const bar = document.getElementById('orum-endless-tests-bar');
     if (bar) {
         bar.style.setProperty('margin-top', '0px', 'important');
@@ -1310,7 +1378,15 @@ function showLearnPage(fromHash = false) {
             p.style.setProperty('margin-top', '0px', 'important');
             p.style.setProperty('padding-top', '0px', 'important');
             p.style.setProperty('gap', '0px', 'important');
+            p.style.setProperty('row-gap', '0px', 'important');
             p = p.parentElement;
+        }
+        let prev = bar.previousElementSibling;
+        while (prev) {
+            prev.style.setProperty('display', 'none', 'important');
+            prev.style.setProperty('margin', '0px', 'important');
+            prev.style.setProperty('padding', '0px', 'important');
+            prev = prev.previousElementSibling;
         }
     }
 
@@ -1580,7 +1656,7 @@ function generateQuestionsForNode(node) {
                 dirLabel: toTurkish ? 'Orum → Türkçe' : 'Türkçe → Orum',
                 promptTheme: toTurkish ? 'blue' : 'red', optTheme: toTurkish ? 'red' : 'blue',
                 prompt: toTurkish ? convertToGreek(target) : target,
-                opts, ans: target, isLetter: false, note: `${convertToGreek(target)} ↔ ${target}`
+                opts, ans: target, isLetter: false
             };
         });
     }
@@ -1598,7 +1674,7 @@ function generateQuestionsForNode(node) {
                 dirLabel: showGreek ? 'Orum → Latin' : 'Türkçe → Latin',
                 promptTheme: showGreek ? 'blue' : 'red', optTheme: 'yellow',
                 prompt: showGreek ? convertToGreek(target) : target,
-                opts, ans: targetIntl, isLetter: false, note: `${showGreek ? convertToGreek(target) : target} → ${targetIntl}`
+                opts, ans: targetIntl, isLetter: false
             };
         });
     }
@@ -1626,7 +1702,7 @@ function generateQuestionsForNode(node) {
                 dirLabel: targetObj.Tür ? targetObj.Tür.trim() : 'Eş Anlamlı',
                 promptTheme: 'neutral', optTheme: 'neutral',
                 prompt: targetObj.Sözcük.trim(),
-                opts, ans: correctSyn, isLetter: false, note: `${targetObj.Sözcük.trim()} = ${correctSyn}`
+                opts, ans: correctSyn, isLetter: false
             };
         });
     }
@@ -1643,7 +1719,7 @@ function generateQuestionsForNode(node) {
                 dirLabel: targetObj.Tür ? targetObj.Tür.trim() : 'Tanım',
                 promptTheme: 'neutral', optTheme: 'neutral', isLongPrompt: true,
                 prompt: targetObj.Açıklama.trim(),
-                opts, ans: targetWord, isLetter: false, note: `${targetWord}: ${targetObj.Açıklama.trim()}`
+                opts, ans: targetWord, isLetter: false
             };
         });
     }
@@ -1653,6 +1729,7 @@ function generateQuestionsForNode(node) {
 let orumQuiz = { node: null, questions: [], idx: 0, hearts: 3, wrongs: 0, selected: null, checked: false, failed: false };
 
 function openOrumQuiz(node) {
+    ensureQuizFXStyles();
     const questions = generateQuestionsForNode(node);
     if (questions.length === 0) {
         showNotification("Kelime verileri henüz yüklenmedi, lütfen birkaç saniye bekleyin.", "Uyarı");
@@ -1679,7 +1756,7 @@ function renderOrumQuestion() {
 
     document.getElementById('orum-quiz-hearts').textContent = orumQuiz.hearts;
     document.getElementById('orum-quiz-progress').style.width = `${(orumQuiz.idx / orumQuiz.questions.length) * 100}%`;
-    document.getElementById('orum-quiz-feedback-title').textContent = '';
+    document.getElementById('orum-quiz-feedback-title').innerHTML = '';
     document.getElementById('orum-quiz-feedback-sub').innerHTML = '';
     const footer = document.getElementById('orum-quiz-footer');
     footer.className = 'border-t border-subtle-light dark:border-subtle-dark bg-subtle-light/50 dark:bg-subtle-dark/50 px-4 sm:px-8 py-4';
@@ -1736,14 +1813,17 @@ function triggerOrumQuizAction() {
             else if (b.dataset.val === orumQuiz.selected && !isCorrect) b.classList.add('border-red-500', 'bg-red-500/20');
         });
         if (isCorrect) {
+            playFeedbackSound(true);
             footer.className = 'border-t border-green-500 bg-green-500/15 px-4 sm:px-8 py-4 text-green-700 dark:text-green-300';
             fTitle.textContent = 'Doğru!';
             fSub.innerHTML = q.isLetter && q.noteHtml ? q.noteHtml : '';
             btn.textContent = 'Devam Et';
         } else {
+            playFeedbackSound(false);
             orumQuiz.wrongs++;
             orumQuiz.hearts = Math.max(0, orumQuiz.hearts - 1);
             document.getElementById('orum-quiz-hearts').textContent = orumQuiz.hearts;
+            triggerHeartBreakAnimation();
             if (orumQuiz.node.prevKeys && q.sourceLetter) {
                 const weakKey = findLessonKeyForLetter(q.sourceLetter, orumQuiz.node.groupOffset || 0);
                 if (weakKey) {
@@ -1755,9 +1835,14 @@ function triggerOrumQuizAction() {
                 }
             }
             footer.className = 'border-t border-red-500 bg-red-500/15 px-4 sm:px-8 py-4 text-red-700 dark:text-red-300';
-            fTitle.textContent = orumQuiz.hearts === 0 ? 'Canların bitti!' : `Yanlış (${orumQuiz.hearts} can kaldı)`;
-            if (q.isLetter && q.noteHtml) fSub.innerHTML = q.noteHtml;
-            else fSub.textContent = q.note || '';
+            fTitle.innerHTML = orumQuiz.hearts === 0
+                ? `<span class="inline-flex items-center gap-2"><span class="orum-heart-break">💔</span> Canların bitti!</span>`
+                : `<span class="inline-flex items-center gap-2"><span class="orum-heart-break">💔</span> Yanlış!</span>`;
+            if (q.isLetter && q.noteHtml) {
+                fSub.innerHTML = q.noteHtml;
+            } else {
+                fSub.innerHTML = '';
+            }
             btn.textContent = orumQuiz.hearts === 0 ? 'Sonucu Gör' : 'Devam Et';
         }
     } else {
@@ -1766,7 +1851,7 @@ function triggerOrumQuizAction() {
             renderOrumPath();
             document.getElementById('orum-quiz-body').innerHTML = `
                 <div class="bg-subtle-light dark:bg-subtle-dark border border-subtle-light dark:border-subtle-dark rounded-2xl p-8 text-center space-y-4">
-                    <div class="text-5xl">💔</div>
+                    <div class="text-5xl orum-heart-break">💔</div>
                     <h2 class="text-2xl font-bold">Bu turda canların bitti</h2>
                     <p class="text-sm opacity-80">Hata yaptığın ders grupları turuncu olarak işaretlendi. İstediğin kadar tekrar deneyebilirsin!</p>
                     <button onclick="openOrumQuiz(orumQuiz.node)" class="px-8 py-3 rounded-xl bg-primary text-white font-bold border-b-4 border-[#0d73a8]">Tekrar Dene</button>
