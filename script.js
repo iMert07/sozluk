@@ -6,12 +6,12 @@ let currentSelectedLetter = null;
 let currentLetterPage = 0;
 let sortConfig = { key: 'harf', direction: 'asc' }; 
 let etySortConfig = { key: 'label', direction: 'asc' }; 
-let lenSortConfig = { key: 'length', direction: 'asc', mode: 'harf' }; // mode: 'harf' | 'hece'
+let lenSortConfig = { key: 'length', direction: 'asc', mode: 'harf' }; // mode: 'harf' | 'hece' | 'birlikte'
 
 let activeOriginFilter = null;
 let currentOriginPage = 0;
 
-let activeLengthFilter = null;
+let activeLengthFilter = null; // harf/hece modunda number, birlikte modunda "5-2" string
 let activeLengthMode = 'harf';
 let currentLengthPage = 0;
 
@@ -43,9 +43,38 @@ function normalizeCircumflex(str) {
         .replace(/[ûÛùÙúÚ]/g, 'U');
 }
 
+// ==================== GLOBAL BOŞLUK DARALTMA (TÜM SİTE) ====================
+function tightenGlobalSpacing() {
+    // 1. Arama kutusunun sarmalayıcısı
+    const searchInput = document.getElementById('searchInput');
+    if (searchInput) {
+        let p = searchInput.parentElement;
+        for (let i = 0; i < 3 && p; i++) {
+            p.classList.remove('mb-8', 'mb-10', 'mb-12', 'my-8', 'my-10', 'my-12', 'mt-8', 'mt-10', 'mt-12', 'py-8', 'py-10', 'py-12', 'pt-8', 'pt-10', 'pt-12', 'pb-8', 'pb-10', 'pb-12');
+            if (p.tagName === 'MAIN') {
+                p.style.paddingTop = '1rem';
+                p.style.paddingBottom = '1.5rem';
+            } else if (p.classList.contains('relative')) {
+                p.style.marginBottom = '1rem';
+                p.style.marginTop = '0';
+            }
+            p = p.parentElement;
+        }
+    }
+
+    // 2. Tüm ana bölümlerin üst/alt boşluklarını daralt
+    ['welcome-box', 'stats-card', 'random-word-card', 'alphabet-section', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('mt-8', 'mt-10', 'mt-12', 'mb-8', 'mb-10', 'mb-12', 'my-8', 'my-10', 'my-12', 'pt-8', 'pt-10', 'pt-12');
+        el.style.marginTop = id === 'welcome-box' ? '0.5rem' : '0.75rem';
+        if (id === 'learn-section') {
+            el.style.paddingTop = '0.25rem';
+        }
+    });
+}
+
 // ==================== ULUSLARARASI LATİN TABLOSU ====================
-// Orum karakteri -> Latin:
-// A, B, Π=B, C, D, E, F, G, H, Ͱ=I, Ь=I, J, K, L, M, N, Ω=O, P, Q, Ρ=P, R=R, S, T, U, V, Ш=W, Σ=W, Ψ=X, Γ=X, Υ=Y, Z
 const GREEK_TO_INTL_MAP = {
     'Α': 'A', 'Β': 'B', 'Π': 'B', 'C': 'C', 'D': 'D',
     'Ε': 'E', 'F': 'F', 'G': 'G', 'Η': 'H', 'Ͱ': 'I',
@@ -55,7 +84,6 @@ const GREEK_TO_INTL_MAP = {
     'Ψ': 'X', 'Γ': 'X', 'Υ': 'Y', 'R': 'R', 'Ζ': 'Z'
 };
 
-// Türkçe Latin -> Orum üzerinden Uluslararası Latin
 const ORUM_LATINIZATION_MAP = {};
 Object.keys(latinToGreekMap).forEach(ch => {
     const up = ch.toLocaleUpperCase('tr-TR');
@@ -76,38 +104,17 @@ function convertToIntlLatin(str) {
     }).join('');
 }
 
-// Görsel / fonetik olarak kafa karıştırıcı benzer harf grupları
 const CONFUSABLE_LETTERS = {
-    'A': ['E', 'O', 'K', 'M'],
-    'B': ['R', 'D', 'V', 'F'],
-    'C': ['Ç', 'J', 'G', 'S'],
-    'Ç': ['C', 'J', 'Ş', 'S'],
-    'D': ['B', 'T', 'R', 'O'],
-    'E': ['A', 'İ', 'F', 'L'],
-    'F': ['E', 'P', 'V', 'H'],
-    'G': ['Ğ', 'C', 'K', 'O'],
-    'Ğ': ['G', 'H', 'K', 'Y'],
-    'H': ['N', 'M', 'K', 'F'],
-    'I': ['L', 'T', 'E', 'U'],
-    'İ': ['L', 'E', 'Y', 'U'],
-    'J': ['C', 'Ç', 'Z', 'S'],
-    'K': ['R', 'X', 'H', 'G'],
-    'L': ['I', 'İ', 'T', 'E'],
-    'M': ['N', 'H', 'B', 'K'],
-    'N': ['M', 'H', 'R', 'İ'],
-    'O': ['Ö', 'U', 'D', 'A'],
-    'Ö': ['O', 'Ü', 'U', 'D'],
-    'P': ['R', 'F', 'T', 'D'],
-    'R': ['Y', 'P', 'B', 'K'],
-    'S': ['Ş', 'Z', 'C', 'Ç'],
-    'Ş': ['S', 'Ç', 'Z', 'C'],
-    'T': ['D', 'I', 'L', 'P'],
-    'U': ['Ü', 'O', 'Ö', 'V'],
-    'Ü': ['Y', 'U', 'Ö', 'O'],
-    'V': ['U', 'Ü', 'Y', 'B'],
-    'X': ['K', 'Y', 'Z', 'G'],
-    'Y': ['Ü', 'R', 'V', 'İ'],
-    'Z': ['S', 'Ş', 'N', 'J']
+    'A': ['E', 'O', 'K', 'M'], 'B': ['R', 'D', 'V', 'F'], 'C': ['Ç', 'J', 'G', 'S'],
+    'Ç': ['C', 'J', 'Ş', 'S'], 'D': ['B', 'T', 'R', 'O'], 'E': ['A', 'İ', 'F', 'L'],
+    'F': ['E', 'P', 'V', 'H'], 'G': ['Ğ', 'C', 'K', 'O'], 'Ğ': ['G', 'H', 'K', 'Y'],
+    'H': ['N', 'M', 'K', 'F'], 'I': ['L', 'T', 'E', 'U'], 'İ': ['L', 'E', 'Y', 'U'],
+    'J': ['C', 'Ç', 'Z', 'S'], 'K': ['R', 'X', 'H', 'G'], 'L': ['I', 'İ', 'T', 'E'],
+    'M': ['N', 'H', 'B', 'K'], 'N': ['M', 'H', 'R', 'İ'], 'O': ['Ö', 'U', 'D', 'A'],
+    'Ö': ['O', 'Ü', 'U', 'D'], 'P': ['R', 'F', 'T', 'D'], 'R': ['Y', 'P', 'B', 'K'],
+    'S': ['Ş', 'Z', 'C', 'Ç'], 'Ş': ['S', 'Ç', 'Z', 'C'], 'T': ['D', 'I', 'L', 'P'],
+    'U': ['Ü', 'O', 'Ö', 'V'], 'Ü': ['Y', 'U', 'Ö', 'O'], 'V': ['U', 'Ü', 'Y', 'B'],
+    'X': ['K', 'Y', 'Z', 'G'], 'Y': ['Ü', 'R', 'V', 'İ'], 'Z': ['S', 'Ş', 'N', 'J']
 };
 
 const translations = { 
@@ -140,6 +147,46 @@ const translations = {
         'feedback_contact_placeholder': 'İsteğe bağlı'
     } 
 };
+
+// ==================== ANA SAYFA DÜZENİ (KELİME SAYISI -> ÖĞRENME KUTUSU -> KEŞFET) ====================
+function setupHomeLayout() {
+    const statsCard = document.getElementById('stats-card');
+    const randomCard = document.getElementById('random-word-card');
+    if (!statsCard || !randomCard || !randomCard.parentElement) return;
+
+    const parent = randomCard.parentElement;
+    parent.insertBefore(statsCard, randomCard);
+
+    let banner = document.getElementById('home-learn-banner');
+    if (!banner) {
+        banner = document.createElement('button');
+        banner.type = 'button';
+        banner.id = 'home-learn-banner';
+        banner.className = 'w-full text-left bg-[#1294d4] hover:bg-[#0f85bf] text-white rounded-2xl p-5 sm:p-6 shadow-md border-b-4 border-[#0d73a8] transition-all cursor-pointer my-3 flex items-center justify-between gap-4';
+        banner.onclick = () => showLearnPage();
+    }
+    statsCard.insertAdjacentElement('afterend', banner);
+
+    updateHomeLearnBanner();
+}
+
+function updateHomeLearnBanner() {
+    const banner = document.getElementById('home-learn-banner');
+    if (!banner) return;
+    const conv = (t) => isGreek ? convertToGreek(t) : t;
+    const ptsText = `${learnState.points} Puan`;
+
+    banner.innerHTML = `
+        <div class="space-y-1">
+            <div class="text-[11px] font-bold uppercase tracking-wider opacity-90">${conv('ORUM DİLİ ÖĞRENME YOLU')}</div>
+            <div class="text-2xl sm:text-3xl font-bold leading-tight">${conv('Eğlenerek Öğren')}</div>
+            <div class="text-xs sm:text-sm opacity-90">${conv('Özel Orum harflerini ve sözlükteki kelimeleri düğümlere tıklayarak keşfet.')}</div>
+        </div>
+        <div class="shrink-0 bg-white/15 border border-white/30 px-4 py-2 rounded-xl font-bold text-sm sm:text-base whitespace-nowrap">
+            ${conv(ptsText)}
+        </div>
+    `;
+}
 
 // ==================== ÜST MENÜYÜ DÜZENLE ====================
 function customizeHeaderNav() {
@@ -214,7 +261,11 @@ function handleRouteChange() {
     } else if (hash === 'uzunluk-dagilimi') {
         showLengthPage(true);
     } else if (parts[0] === 'uzunluk') {
-        if (parts[1] === 'harf' || parts[1] === 'hece') {
+        if (parts[1] === 'birlikte') {
+            const pair = parts[2] || '1-0';
+            const page = parts[3] ? Math.max(0, parseInt(parts[3], 10) - 1) : 0;
+            showLengthWordList(pair, page, true, 'birlikte');
+        } else if (parts[1] === 'harf' || parts[1] === 'hece') {
             const mode = parts[1];
             const len = parseInt(parts[2], 10);
             const targetLen = isNaN(len) ? 0 : len;
@@ -305,6 +356,7 @@ function initButtons() {
         updateText(isGreek ? 'gr' : 'tr');
         calculateStats(); 
         renderRandomWord(false);
+        updateHomeLearnBanner();
 
         const resultDiv = document.getElementById('result');
         if (lastSelectedWord && resultDiv && resultDiv.innerHTML.trim() !== "") {
@@ -426,6 +478,7 @@ function selectWord(wordData, pText, forceNoHistory = false, subText = null, fro
         hideAllSections();
     } else {
         document.getElementById('welcome-box')?.classList.add('hidden');
+        document.getElementById('home-learn-banner')?.classList.add('hidden');
         document.getElementById('random-word-card')?.classList.add('hidden');
         document.getElementById('stats-card')?.classList.add('hidden');
         document.getElementById('learn-section')?.classList.add('hidden');
@@ -442,7 +495,7 @@ function hideAllSections() {
     activeTypeFilter = null;
     activeTypeTitle = null;
     currentSelectedLetter = null;
-    ['welcome-box', 'random-word-card', 'stats-card', 'alphabet-section', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
+    ['welcome-box', 'home-learn-banner', 'random-word-card', 'stats-card', 'alphabet-section', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
     const res = document.getElementById('result');
@@ -452,10 +505,14 @@ function hideAllSections() {
 function showPage(pageId, fromHash = false) {
     hideAllSections();
     if (pageId === 'home') {
-        document.getElementById('welcome-box').classList.remove('hidden');
-        document.getElementById('random-word-card').classList.remove('hidden');
-        document.getElementById('stats-card').classList.remove('hidden');
+        setupHomeLayout();
+        tightenGlobalSpacing();
+        document.getElementById('welcome-box')?.classList.remove('hidden');
+        document.getElementById('stats-card')?.classList.remove('hidden');
+        document.getElementById('home-learn-banner')?.classList.remove('hidden');
+        document.getElementById('random-word-card')?.classList.remove('hidden');
         document.getElementById('searchInput').value = '';
+        updateHomeLearnBanner();
         renderRandomWord(false);
         if (!fromHash) setRoute('');
     }
@@ -488,7 +545,7 @@ function showEtyPage(fromHash = false) {
     if (!fromHash) setRoute('koken-dagilimi');
 }
 
-// ==================== UZUNLUK DAĞILIMI BÖLÜMÜ (HARF & HECE) ====================
+// ==================== UZUNLUK DAĞILIMI BÖLÜMÜ (HARF & HECE & BİRLİKTE) ====================
 function ensureLengthSection() {
     let sec = document.getElementById('length-section');
     if (!sec) {
@@ -496,7 +553,7 @@ function ensureLengthSection() {
         if (!statsSec) return null;
         sec = document.createElement('section');
         sec.id = 'length-section';
-        sec.className = 'hidden mt-8 animate-fade-in';
+        sec.className = 'hidden mt-3 animate-fade-in';
         sec.innerHTML = `<div id="length-container" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"></div>`;
         statsSec.parentNode.insertBefore(sec, statsSec.nextSibling);
     }
@@ -507,6 +564,7 @@ function showLengthPage(fromHash = false) {
     hideAllSections();
     const sec = ensureLengthSection();
     if (sec) sec.classList.remove('hidden');
+    tightenGlobalSpacing();
     renderLengthStats();
     if (!fromHash) setRoute('uzunluk-dagilimi');
 }
@@ -522,7 +580,6 @@ function getWordLengthCount(word) {
     return countable.replace(/\s/g, '').length;
 }
 
-// Türkçe ünlüleri (şapkalı ünlüler dahil) sayarak hece sayısı hesapla (tire öncesi)
 function getSyllableCount(word) {
     const countable = getCountableText(word);
     if (!countable) return 0;
@@ -532,6 +589,11 @@ function getSyllableCount(word) {
 }
 
 function getMetricValue(wordObj, mode) {
+    if (mode === 'birlikte') {
+        const h = getMetricValue(wordObj, 'harf');
+        const hc = getMetricValue(wordObj, 'hece');
+        return `${h}-${hc}`;
+    }
     if (isLetterTypeEntry(wordObj)) {
         return mode === 'hece' ? 0 : 1;
     }
@@ -550,20 +612,31 @@ function renderLengthStats() {
     allWords.forEach(w => {
         if (!w.Sözcük || w.Sözcük.trim() === "") return;
         const val = getMetricValue(w, mode);
-        if (val >= 0) {
+        if (mode === 'birlikte') {
+            totalEntries++;
+            lenMap[val] = (lenMap[val] || 0) + 1;
+        } else if (val >= 0) {
             totalEntries++;
             lenMap[val] = (lenMap[val] || 0) + 1;
         }
     });
 
     let lenData = Object.keys(lenMap).map(k => {
-        const length = parseInt(k, 10);
         const count = lenMap[k];
-        return { length, count, percent: totalEntries > 0 ? (count / totalEntries * 100).toFixed(1) : '0.0' };
+        if (mode === 'birlikte') {
+            const [harf, hece] = k.split('-').map(n => parseInt(n, 10));
+            return { key: k, harf, hece, label: `${harf} Harf ${hece} Hece`, count, percent: totalEntries > 0 ? (count / totalEntries * 100).toFixed(1) : '0.0' };
+        }
+        const length = parseInt(k, 10);
+        return { key: length, length, label: `${length}`, count, percent: totalEntries > 0 ? (count / totalEntries * 100).toFixed(1) : '0.0' };
     });
 
     lenData.sort((a, b) => {
         if (lenSortConfig.key === 'length') {
+            if (mode === 'birlikte') {
+                const diff = a.harf !== b.harf ? a.harf - b.harf : a.hece - b.hece;
+                return lenSortConfig.direction === 'asc' ? diff : -diff;
+            }
             return lenSortConfig.direction === 'asc' ? a.length - b.length : b.length - a.length;
         }
         return lenSortConfig.direction === 'asc' ? b.count - a.count : a.count - b.count;
@@ -571,15 +644,17 @@ function renderLengthStats() {
 
     const t_harf = isGreek ? convertToGreek('Harf') : 'Harf';
     const t_hece = isGreek ? convertToGreek('Hece') : 'Hece';
+    const t_birlikte = isGreek ? convertToGreek('Birlikte') : 'Birlikte';
     const t_uzunluk = isGreek ? convertToGreek('Uzunluk') : 'Uzunluk';
     const t_adet = isGreek ? convertToGreek('Adet') : 'Adet';
     const t_oran = isGreek ? convertToGreek('Oran') : 'Oran';
 
     container.innerHTML = `
-        <div class="col-span-full mb-8 flex flex-wrap justify-center items-center gap-3 select-none">
+        <div class="col-span-full mb-5 flex flex-wrap justify-center items-center gap-3 select-none">
             <div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2">
                 <button onclick="setLenMode('harf')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${mode === 'harf' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_harf}</button>
                 <button onclick="setLenMode('hece')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${mode === 'hece' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_hece}</button>
+                <button onclick="setLenMode('birlikte')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${mode === 'birlikte' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_birlikte}</button>
             </div>
             <div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2">
                 <button onclick="setLenSort('length')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${lenSortConfig.key === 'length' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_uzunluk}</button>
@@ -593,8 +668,10 @@ function renderLengthStats() {
     lenData.forEach(item => {
         const box = document.createElement('div');
         box.className = "bg-subtle-light dark:bg-subtle-dark rounded-xl border border-subtle-light dark:border-subtle-dark overflow-hidden shadow-sm select-none hover:border-primary transition-all flex flex-col h-full cursor-pointer group";
-        box.onclick = () => showLengthWordList(item.length, 0, false, mode);
-        box.innerHTML = `<div class="bg-primary group-hover:opacity-90 text-white text-center py-2 font-bold text-xl transition-opacity">${item.length}</div><div class="flex divide-x divide-subtle-light dark:divide-subtle-dark text-center mt-auto"><div class="flex-1 py-3 leading-tight"><p class="text-[10px] opacity-50 uppercase font-bold mb-1">${t_adet}</p><p class="text-lg font-bold text-primary">${item.count}</p></div><div class="flex-1 py-3 leading-tight"><p class="text-[10px] opacity-50 uppercase font-bold mb-1">${t_oran}</p><p class="text-lg font-bold">%${item.percent}</p></div></div>`;
+        box.onclick = () => showLengthWordList(item.key, 0, false, mode);
+        const headerText = isGreek ? convertToGreek(item.label) : item.label;
+        const headerClass = mode === 'birlikte' ? 'text-sm sm:text-base py-2.5 px-2' : 'text-xl py-2';
+        box.innerHTML = `<div class="bg-primary group-hover:opacity-90 text-white text-center font-bold transition-opacity ${headerClass}">${headerText}</div><div class="flex divide-x divide-subtle-light dark:divide-subtle-dark text-center mt-auto"><div class="flex-1 py-3 leading-tight"><p class="text-[10px] opacity-50 uppercase font-bold mb-1">${t_adet}</p><p class="text-lg font-bold text-primary">${item.count}</p></div><div class="flex-1 py-3 leading-tight"><p class="text-[10px] opacity-50 uppercase font-bold mb-1">${t_oran}</p><p class="text-lg font-bold">%${item.percent}</p></div></div>`;
         container.appendChild(box);
     });
 }
@@ -613,7 +690,7 @@ function showLengthWordList(targetLength, page = 0, fromHash = false, mode = 'ha
     activeTypeTitle = null;
     currentSelectedLetter = null;
 
-    ['welcome-box', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
+    ['welcome-box', 'home-learn-banner', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
     const res = document.getElementById('result');
@@ -624,7 +701,13 @@ function showLengthWordList(targetLength, page = 0, fromHash = false, mode = 'ha
 
     const list = document.getElementById('alphabet-list');
     if (list) {
-        const rawLabel = mode === 'hece' ? `${targetLength} Heceli Kelimeler` : `${targetLength} Harfli Kelimeler`;
+        let rawLabel = '';
+        if (mode === 'birlikte') {
+            const [h, hc] = String(targetLength).split('-');
+            rawLabel = `${h} Harf ${hc} Hece Kelimeler`;
+        } else {
+            rawLabel = mode === 'hece' ? `${targetLength} Heceli Kelimeler` : `${targetLength} Harfli Kelimeler`;
+        }
         const labelText = isGreek ? convertToGreek(rawLabel) : rawLabel;
         const backText = isGreek ? convertToGreek("Geri Dön") : "Geri Dön";
         list.innerHTML = `<div class="col-span-full py-2 px-4 text-center font-bold text-primary text-lg flex flex-wrap items-center justify-center gap-4"><span>${labelText}</span><button onclick="showLengthPage()" class="text-xs bg-muted-light/20 px-3 py-1 rounded-lg hover:bg-primary hover:text-white transition-colors">${backText}</button></div>`;
@@ -637,7 +720,7 @@ function showLengthWordList(targetLength, page = 0, fromHash = false, mode = 'ha
 
     const filtered = allWords.filter(w => {
         if (!w.Sözcük || w.Sözcük.trim() === "") return false;
-        return getMetricValue(w, mode) === targetLength;
+        return String(getMetricValue(w, mode)) === String(targetLength);
     }).sort((a, b) => a.Sözcük.localeCompare(b.Sözcük, 'tr'));
 
     const start = page * PAGE_SIZE;
@@ -680,7 +763,7 @@ function showTypeWordList(targetType, titleName, page = 0, fromHash = false) {
     activeLengthFilter = null;
     currentSelectedLetter = null;
 
-    ['welcome-box', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
+    ['welcome-box', 'home-learn-banner', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
     const res = document.getElementById('result');
@@ -728,12 +811,7 @@ function showTypeWordList(targetType, titleName, page = 0, fromHash = false) {
         }
     }
 
-    const slugMap = {
-        'Fiil': 'fiiller',
-        'Canlı': 'canlilar',
-        'Renk': 'renkler',
-        'Element': 'elementler'
-    };
+    const slugMap = { 'Fiil': 'fiiller', 'Canlı': 'canlilar', 'Renk': 'renkler', 'Element': 'elementler' };
     if (!fromHash) {
         const baseSlug = slugMap[targetType] || targetType.toLowerCase();
         const pageSuffix = page > 0 ? '/' + (page + 1) : '';
@@ -756,7 +834,7 @@ function showResult(word) {
     }
 
     resultDiv.innerHTML = `
-        <div class="bg-subtle-light dark:bg-subtle-dark rounded-lg sm:rounded-xl overflow-hidden shadow-md border border-subtle-light dark:border-subtle-dark mt-8 animate-fade-in">
+        <div class="bg-subtle-light dark:bg-subtle-dark rounded-lg sm:rounded-xl overflow-hidden shadow-md border border-subtle-light dark:border-subtle-dark mt-4 animate-fade-in">
             ${colorHex ? `<div class="w-full h-4" style="background-color: ${colorHex};" title="${colorHex}"></div>` : ''}
             <div class="p-4 sm:p-6">
                 <div class="mb-5">
@@ -800,7 +878,7 @@ function renderEtymologyStats() {
     const t_adet = isGreek ? convertToGreek('Adet') : 'Adet';
     const t_oran = isGreek ? convertToGreek('Oran') : 'Oran';
     
-    container.innerHTML = `<div class="col-span-full mb-8 flex justify-center items-center select-none"><div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2"><button onclick="setEtySort('label')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${etySortConfig.key === 'label' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_dil}</button><button onclick="setEtySort('count')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${etySortConfig.key === 'count' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_adet}</button><div class="h-8 w-[1px] bg-foreground-light/10 dark:bg-foreground-dark/10 mx-1"></div><button onclick="toggleEtyDirection()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-primary text-white shadow-md"><span class="text-xl font-bold">${etySortConfig.direction === 'asc' ? '↓' : '↑'}</span></button></div></div>`;
+    container.innerHTML = `<div class="col-span-full mb-5 flex justify-center items-center select-none"><div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2"><button onclick="setEtySort('label')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${etySortConfig.key === 'label' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_dil}</button><button onclick="setEtySort('count')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${etySortConfig.key === 'count' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_adet}</button><div class="h-8 w-[1px] bg-foreground-light/10 dark:bg-foreground-dark/10 mx-1"></div><button onclick="toggleEtyDirection()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-primary text-white shadow-md"><span class="text-xl font-bold">${etySortConfig.direction === 'asc' ? '↓' : '↑'}</span></button></div></div>`;
     
     etyData.forEach(item => {
         const box = document.createElement('div'); 
@@ -819,7 +897,7 @@ function showEtymologyWordList(originName, page = 0, fromHash = false) {
     activeTypeTitle = null;
     currentSelectedLetter = null;
 
-    ['welcome-box', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
+    ['welcome-box', 'home-learn-banner', 'random-word-card', 'stats-card', 'stats-section', 'ety-section', 'length-section', 'learn-section'].forEach(id => {
         document.getElementById(id)?.classList.add('hidden');
     });
     const res = document.getElementById('result');
@@ -939,7 +1017,7 @@ function renderAlphabetStats() {
     const t_basta = isGreek ? convertToGreek('Başta') : 'Başta';
     const t_toplam = isGreek ? convertToGreek('Toplam') : 'Toplam';
     
-    container.innerHTML = `<div class="col-span-full mb-8 flex justify-center items-center select-none"><div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2"><div class="flex gap-1"><button onclick="setSortKey('harf')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${sortConfig.key === 'harf' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_harf}</button><button onclick="setSortKey('başta')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${sortConfig.key === 'başta' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_basta}</button><button onclick="setSortKey('toplam')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${sortConfig.key === 'toplam' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_toplam}</button></div><div class="h-8 w-[1px] bg-foreground-light/10 dark:bg-foreground-dark/10 mx-1"></div><button onclick="toggleSortDirection()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-primary text-white shadow-md"><span class="text-xl font-bold">${sortConfig.direction === 'asc' ? '↓' : '↑'}</span></button></div></div>`;
+    container.innerHTML = `<div class="col-span-full mb-5 flex justify-center items-center select-none"><div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2"><div class="flex gap-1"><button onclick="setSortKey('harf')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${sortConfig.key === 'harf' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_harf}</button><button onclick="setSortKey('başta')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${sortConfig.key === 'başta' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_basta}</button><button onclick="setSortKey('toplam')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${sortConfig.key === 'toplam' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_toplam}</button></div><div class="h-8 w-[1px] bg-foreground-light/10 dark:bg-foreground-dark/10 mx-1"></div><button onclick="toggleSortDirection()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-primary text-white shadow-md"><span class="text-xl font-bold">${sortConfig.direction === 'asc' ? '↓' : '↑'}</span></button></div></div>`;
     
     statsData.forEach(item => {
         const box = document.createElement('div'); 
@@ -1092,7 +1170,6 @@ function getPointsForNode(node, heartsLeft) {
     if (node.type === 'definition_only') {
         return [48, 54, 60][h - 1];
     }
-    // Orum (letters_orum, mixed_orum_threshold, orum_words)
     return h;
 }
 
@@ -1173,7 +1250,20 @@ function isTestsUnlocked() {
 
 function showLearnPage(fromHash = false) {
     hideAllSections();
-    document.getElementById('learn-section')?.classList.remove('hidden');
+    tightenGlobalSpacing();
+    const learnSec = document.getElementById('learn-section');
+    if (learnSec) {
+        learnSec.classList.remove('hidden');
+
+        learnSec.querySelectorAll('div').forEach(el => {
+            if (el.id === 'orum-endless-tests-bar' || el.id === 'orum-path-container') return;
+            if (el.querySelector('#orum-path-container') || el.querySelector('#orum-endless-tests-bar')) return;
+            const txt = (el.textContent || '').toLocaleLowerCase('tr-TR');
+            if (txt.includes('eğlenerek öğren') && txt.includes('düğümlere tıklayarak')) {
+                el.style.display = 'none';
+            }
+        });
+    }
 
     document.getElementById('alphabet-guide-panel')?.classList.add('hidden');
     document.querySelectorAll('#learn-section button').forEach(btn => {
@@ -1201,6 +1291,11 @@ function syncLearnUI() {
             parent.innerHTML = `<span id="learn-xp">${learnState.points}</span> Puan`;
         }
     }
+    const barPts = document.getElementById('learn-page-points-badge');
+    if (barPts) {
+        barPts.textContent = `${learnState.points} Puan`;
+    }
+    updateHomeLearnBanner();
 }
 
 function renderEndlessTestsBar() {
@@ -1211,17 +1306,20 @@ function renderEndlessTestsBar() {
     if (!bar) {
         bar = document.createElement('div');
         bar.id = 'orum-endless-tests-bar';
-        bar.className = 'mb-4';
+        bar.className = 'mb-3';
         pathContainer.parentElement.insertBefore(bar, pathContainer);
     }
 
     const unlocked = isTestsUnlocked();
     bar.innerHTML = `
-        <div class="flex items-center justify-between mb-2">
-            <h3 class="text-sm font-bold uppercase tracking-wider text-primary">Sürekli Yapılabilir Testler</h3>
-            <span class="text-xs font-bold ${unlocked ? 'text-green-600' : 'text-muted-light dark:text-muted-dark'}">
-                ${unlocked ? 'Açık' : 'Kilitli'}
-            </span>
+        <div class="flex items-center justify-between mb-2 gap-2">
+            <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-primary">Sürekli Yapılabilir Testler</h3>
+                <span class="text-xs font-bold ${unlocked ? 'text-green-600' : 'text-muted-light dark:text-muted-dark'}">
+                    (${unlocked ? 'Açık' : 'Kilitli'})
+                </span>
+            </div>
+            <span id="learn-page-points-badge" class="px-3 py-1 rounded-full bg-primary/15 text-primary font-bold text-xs whitespace-nowrap">${learnState.points} Puan</span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             ${ENDLESS_TESTS.map(t => `
@@ -1313,9 +1411,7 @@ function resetLearnProgress() {
     showNotification("Oyun ilerlemesi sıfırlandı.", "Bilgi");
 }
 
-function shuffleArr(arr) {
-    return arr.slice().sort(() => Math.random() - 0.5);
-}
+function shuffleArr(arr) { return arr.slice().sort(() => Math.random() - 0.5); }
 
 function pickConfusableDistractors(targetLat, pool, excludeSameIntl = false) {
     const targetIntl = ORUM_LATINIZATION_MAP[targetLat];
@@ -1350,19 +1446,13 @@ function getWordTypeKey(wordObj) {
 function pickSameTypeDistractors(targetObj, pool, count = 3) {
     const targetType = getWordTypeKey(targetObj);
     const targetWordNorm = normalizeString(targetObj.Sözcük || "");
-
     const others = pool.filter(w => normalizeString(w.Sözcük || "") !== targetWordNorm);
-    const sameType = targetType
-        ? others.filter(w => getWordTypeKey(w) === targetType)
-        : [];
-
+    const sameType = targetType ? others.filter(w => getWordTypeKey(w) === targetType) : [];
     const chosen = shuffleArr(sameType).slice(0, count);
     if (chosen.length < count) {
         const chosenSet = new Set(chosen.map(c => normalizeString(c.Sözcük || "")));
         const fallback = shuffleArr(others.filter(w => !chosenSet.has(normalizeString(w.Sözcük || ""))));
-        while (chosen.length < count && fallback.length > 0) {
-            chosen.push(fallback.pop());
-        }
+        while (chosen.length < count && fallback.length > 0) chosen.push(fallback.pop());
     }
     return chosen;
 }
@@ -1382,20 +1472,14 @@ function buildOrumLetterQuestion(lat, allOrumLetters) {
     const gr = latinToGreekMap[lat] || lat;
     const distractors = pickConfusableDistractors(lat, allOrumLetters, false);
     const toTurkish = Math.random() > 0.5;
-    const opts = shuffleArr([lat, ...distractors]).map(o => ({
-        label: toTurkish ? o : (latinToGreekMap[o] || o),
-        val: o
-    }));
+    const opts = shuffleArr([lat, ...distractors]).map(o => ({ label: toTurkish ? o : (latinToGreekMap[o] || o), val: o }));
     return {
         q: 'Bu harfin karşılığı nedir?',
         dirLabel: toTurkish ? 'Orum → Türkçe' : 'Türkçe → Orum',
         promptTheme: toTurkish ? 'blue' : 'red',
         optTheme: toTurkish ? 'red' : 'blue',
         prompt: toTurkish ? gr : lat,
-        opts,
-        ans: lat,
-        sourceLetter: lat,
-        isLetter: true,
+        opts, ans: lat, sourceLetter: lat, isLetter: true,
         noteHtml: formatColoredLetterNote(lat, gr)
     };
 }
@@ -1408,9 +1492,7 @@ function buildLatinLetterQuestion(lat, allOrumLetters) {
 
     if (mode === 0 || mode === 1) {
         const fromOrum = mode === 1;
-        const confVals = (CONFUSABLE_LETTERS[lat] || [])
-            .map(c => ORUM_LATINIZATION_MAP[c])
-            .filter(v => v && v !== intl);
+        const confVals = (CONFUSABLE_LETTERS[lat] || []).map(c => ORUM_LATINIZATION_MAP[c]).filter(v => v && v !== intl);
         const distractors = [...new Set(confVals)].slice(0, 3);
         if (distractors.length < 3) {
             const rest = shuffleArr(allIntlValues.filter(v => v !== intl && !distractors.includes(v)));
@@ -1423,30 +1505,20 @@ function buildLatinLetterQuestion(lat, allOrumLetters) {
             promptTheme: fromOrum ? 'blue' : 'red',
             optTheme: 'yellow',
             prompt: fromOrum ? gr : lat,
-            opts,
-            ans: intl,
-            sourceLetter: lat,
-            isLetter: true,
+            opts, ans: intl, sourceLetter: lat, isLetter: true,
             noteHtml: formatColoredLetterNote(lat, gr, intl)
         };
     }
 
     const toOrum = mode === 3;
     const distractors = pickConfusableDistractors(lat, allOrumLetters, true);
-    const opts = shuffleArr([lat, ...distractors]).map(o => ({
-        label: toOrum ? (latinToGreekMap[o] || o) : o,
-        val: o
-    }));
+    const opts = shuffleArr([lat, ...distractors]).map(o => ({ label: toOrum ? (latinToGreekMap[o] || o) : o, val: o }));
     return {
         q: 'Bu Latin harfin karşılığı nedir?',
         dirLabel: toOrum ? 'Latin → Orum' : 'Latin → Türkçe',
         promptTheme: 'yellow',
         optTheme: toOrum ? 'blue' : 'red',
-        prompt: intl,
-        opts,
-        ans: lat,
-        sourceLetter: lat,
-        isLetter: true,
+        prompt: intl, opts, ans: lat, sourceLetter: lat, isLetter: true,
         noteHtml: formatColoredLetterNote(lat, gr, intl)
     };
 }
@@ -1455,18 +1527,10 @@ function generateQuestionsForNode(node) {
     const validWords = allWords.filter(w => w.Sözcük && w.Sözcük.trim().length > 1);
     const allOrumLetters = Object.keys(ORUM_LATINIZATION_MAP);
 
-    if (node.type === 'letters_orum') {
-        return sampleWithRepeats(node.letters, QUESTIONS_PER_ROUND).map(lat => buildOrumLetterQuestion(lat, allOrumLetters));
-    }
-    if (node.type === 'mixed_orum_threshold') {
-        return shuffleArr(allOrumLetters).slice(0, QUESTIONS_PER_ROUND).map(lat => buildOrumLetterQuestion(lat, allOrumLetters));
-    }
-    if (node.type === 'letters_latin') {
-        return sampleWithRepeats(node.letters, QUESTIONS_PER_ROUND).map(lat => buildLatinLetterQuestion(lat, allOrumLetters));
-    }
-    if (node.type === 'mixed_latin_threshold') {
-        return shuffleArr(allOrumLetters).slice(0, QUESTIONS_PER_ROUND).map(lat => buildLatinLetterQuestion(lat, allOrumLetters));
-    }
+    if (node.type === 'letters_orum') return sampleWithRepeats(node.letters, QUESTIONS_PER_ROUND).map(lat => buildOrumLetterQuestion(lat, allOrumLetters));
+    if (node.type === 'mixed_orum_threshold') return shuffleArr(allOrumLetters).slice(0, QUESTIONS_PER_ROUND).map(lat => buildOrumLetterQuestion(lat, allOrumLetters));
+    if (node.type === 'letters_latin') return sampleWithRepeats(node.letters, QUESTIONS_PER_ROUND).map(lat => buildLatinLetterQuestion(lat, allOrumLetters));
+    if (node.type === 'mixed_latin_threshold') return shuffleArr(allOrumLetters).slice(0, QUESTIONS_PER_ROUND).map(lat => buildLatinLetterQuestion(lat, allOrumLetters));
 
     if (node.type === 'orum_words') {
         if (validWords.length < 4) return [];
@@ -1474,20 +1538,13 @@ function generateQuestionsForNode(node) {
             const target = targetObj.Sözcük.trim();
             const distractors = pickSameTypeDistractors(targetObj, validWords, 3).map(w => w.Sözcük.trim());
             const toTurkish = Math.random() > 0.5;
-            const opts = shuffleArr([target, ...distractors]).map(w => ({
-                label: toTurkish ? w : convertToGreek(w),
-                val: w
-            }));
+            const opts = shuffleArr([target, ...distractors]).map(w => ({ label: toTurkish ? w : convertToGreek(w), val: w }));
             return {
                 q: 'Bu kelimenin karşılığı nedir?',
                 dirLabel: toTurkish ? 'Orum → Türkçe' : 'Türkçe → Orum',
-                promptTheme: toTurkish ? 'blue' : 'red',
-                optTheme: toTurkish ? 'red' : 'blue',
+                promptTheme: toTurkish ? 'blue' : 'red', optTheme: toTurkish ? 'red' : 'blue',
                 prompt: toTurkish ? convertToGreek(target) : target,
-                opts,
-                ans: target,
-                isLetter: false,
-                note: `${convertToGreek(target)} ↔ ${target}`
+                opts, ans: target, isLetter: false, note: `${convertToGreek(target)} ↔ ${target}`
             };
         });
     }
@@ -1497,24 +1554,15 @@ function generateQuestionsForNode(node) {
         return sampleWithRepeats(validWords, QUESTIONS_PER_ROUND).map(targetObj => {
             const target = targetObj.Sözcük.trim();
             const targetIntl = convertToIntlLatin(target);
-            const sameTypeOthers = pickSameTypeDistractors(targetObj, validWords, 12)
-                .filter(w => convertToIntlLatin(w.Sözcük.trim()) !== targetIntl)
-                .slice(0, 3);
+            const sameTypeOthers = pickSameTypeDistractors(targetObj, validWords, 12).filter(w => convertToIntlLatin(w.Sözcük.trim()) !== targetIntl).slice(0, 3);
             const showGreek = Math.random() > 0.5;
-            const opts = shuffleArr([target, ...sameTypeOthers.map(w => w.Sözcük.trim())]).map(w => {
-                const intl = convertToIntlLatin(w);
-                return { label: intl, val: intl };
-            });
+            const opts = shuffleArr([target, ...sameTypeOthers.map(w => w.Sözcük.trim())]).map(w => { const intl = convertToIntlLatin(w); return { label: intl, val: intl }; });
             return {
                 q: 'Bu kelimenin Latin karşılığı nedir?',
                 dirLabel: showGreek ? 'Orum → Latin' : 'Türkçe → Latin',
-                promptTheme: showGreek ? 'blue' : 'red',
-                optTheme: 'yellow',
+                promptTheme: showGreek ? 'blue' : 'red', optTheme: 'yellow',
                 prompt: showGreek ? convertToGreek(target) : target,
-                opts,
-                ans: targetIntl,
-                isLetter: false,
-                note: `${showGreek ? convertToGreek(target) : target} → ${targetIntl}`
+                opts, ans: targetIntl, isLetter: false, note: `${showGreek ? convertToGreek(target) : target} → ${targetIntl}`
             };
         });
     }
@@ -1526,7 +1574,6 @@ function generateQuestionsForNode(node) {
             const synList = targetObj['Eş Anlamlılar'].split(',').map(s => s.trim()).filter(Boolean);
             const correctSyn = synList[Math.floor(Math.random() * synList.length)];
             const usedLabels = new Set([normalizeString(correctSyn)]);
-            // Doğru cevabın tüm eş anlamlılarını da çeldirici havuzundan çıkar
             synList.forEach(s => usedLabels.add(normalizeString(s)));
 
             const candidates = pickSameTypeDistractors(targetObj, validSyn, 30);
@@ -1535,23 +1582,15 @@ function generateQuestionsForNode(node) {
                 if (distractors.length >= 3) break;
                 const candSyns = cand['Eş Anlamlılar'].split(',').map(s => s.trim()).filter(Boolean);
                 const pick = candSyns.find(s => !usedLabels.has(normalizeString(s)));
-                if (pick) {
-                    usedLabels.add(normalizeString(pick));
-                    distractors.push(pick);
-                }
+                if (pick) { usedLabels.add(normalizeString(pick)); distractors.push(pick); }
             }
-
             const opts = shuffleArr([correctSyn, ...distractors]).map(s => ({ label: s, val: s }));
             return {
                 q: 'Bu kelimenin eş anlamlısı hangisidir?',
                 dirLabel: targetObj.Tür ? targetObj.Tür.trim() : 'Eş Anlamlı',
-                promptTheme: 'neutral',
-                optTheme: 'neutral',
+                promptTheme: 'neutral', optTheme: 'neutral',
                 prompt: targetObj.Sözcük.trim(),
-                opts,
-                ans: correctSyn,
-                isLetter: false,
-                note: `${targetObj.Sözcük.trim()} = ${correctSyn}`
+                opts, ans: correctSyn, isLetter: false, note: `${targetObj.Sözcük.trim()} = ${correctSyn}`
             };
         });
     }
@@ -1562,25 +1601,16 @@ function generateQuestionsForNode(node) {
         return sampleWithRepeats(validMeaning, QUESTIONS_PER_ROUND).map(targetObj => {
             const targetWord = targetObj.Sözcük.trim();
             const distractors = pickSameTypeDistractors(targetObj, validMeaning, 3).map(w => w.Sözcük.trim());
-            const opts = shuffleArr([targetWord, ...distractors]).map(w => ({
-                label: w,
-                val: w
-            }));
+            const opts = shuffleArr([targetWord, ...distractors]).map(w => ({ label: w, val: w }));
             return {
                 q: 'Bu tanım hangi kelimeye aittir?',
                 dirLabel: targetObj.Tür ? targetObj.Tür.trim() : 'Tanım',
-                promptTheme: 'neutral',
-                optTheme: 'neutral',
-                isLongPrompt: true,
+                promptTheme: 'neutral', optTheme: 'neutral', isLongPrompt: true,
                 prompt: targetObj.Açıklama.trim(),
-                opts,
-                ans: targetWord,
-                isLetter: false,
-                note: `${targetWord}: ${targetObj.Açıklama.trim()}`
+                opts, ans: targetWord, isLetter: false, note: `${targetWord}: ${targetObj.Açıklama.trim()}`
             };
         });
     }
-
     return [];
 }
 
@@ -1597,31 +1627,13 @@ function openOrumQuiz(node) {
     renderOrumQuestion();
 }
 
-function closeOrumQuiz() {
-    document.getElementById('orum-quiz-modal').classList.add('hidden');
-}
+function closeOrumQuiz() { document.getElementById('orum-quiz-modal').classList.add('hidden'); }
 
 function themeClasses(theme) {
-    if (theme === 'red') return {
-        box: 'bg-red-500/10 border-red-500/40 text-red-600 dark:text-red-400',
-        badge: 'bg-red-500 text-white',
-        opt: 'bg-red-500/5 border-red-500/30 hover:border-red-500'
-    };
-    if (theme === 'blue') return {
-        box: 'bg-blue-500/10 border-blue-500/40 text-blue-600 dark:text-blue-400',
-        badge: 'bg-blue-500 text-white',
-        opt: 'bg-blue-500/5 border-blue-500/30 hover:border-blue-500'
-    };
-    if (theme === 'yellow') return {
-        box: 'bg-amber-500/10 border-amber-500/40 text-amber-600 dark:text-amber-400',
-        badge: 'bg-amber-500 text-white',
-        opt: 'bg-amber-500/5 border-amber-500/30 hover:border-amber-500'
-    };
-    return {
-        box: 'bg-subtle-light dark:bg-subtle-dark border-subtle-light dark:border-subtle-dark text-primary',
-        badge: 'bg-primary text-white',
-        opt: 'bg-subtle-light dark:bg-subtle-dark border-subtle-light dark:border-subtle-dark hover:border-primary'
-    };
+    if (theme === 'red') return { box: 'bg-red-500/10 border-red-500/40 text-red-600 dark:text-red-400', badge: 'bg-red-500 text-white', opt: 'bg-red-500/5 border-red-500/30 hover:border-red-500' };
+    if (theme === 'blue') return { box: 'bg-blue-500/10 border-blue-500/40 text-blue-600 dark:text-blue-400', badge: 'bg-blue-500 text-white', opt: 'bg-blue-500/5 border-blue-500/30 hover:border-blue-500' };
+    if (theme === 'yellow') return { box: 'bg-amber-500/10 border-amber-500/40 text-amber-600 dark:text-amber-400', badge: 'bg-amber-500 text-white', opt: 'bg-amber-500/5 border-amber-500/30 hover:border-amber-500' };
+    return { box: 'bg-subtle-light dark:bg-subtle-dark border-subtle-light dark:border-subtle-dark text-primary', badge: 'bg-primary text-white', opt: 'bg-subtle-light dark:bg-subtle-dark border-subtle-light dark:border-subtle-dark hover:border-primary' };
 }
 
 function renderOrumQuestion() {
@@ -1657,11 +1669,7 @@ function renderOrumQuestion() {
             <span class="${promptTextClass}">${q.prompt}</span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            ${q.opts.map(o => `
-                <button type="button" data-val="${o.val}" class="orum-opt p-4 rounded-xl border-2 border-b-4 text-left font-bold text-sm leading-snug break-words transition-all ${oTheme.opt}">
-                    ${o.label}
-                </button>
-            `).join('')}
+            ${q.opts.map(o => `<button type="button" data-val="${o.val}" class="orum-opt p-4 rounded-xl border-2 border-b-4 text-left font-bold text-sm leading-snug break-words transition-all ${oTheme.opt}">${o.label}</button>`).join('')}
         </div>
     `;
 
@@ -1669,9 +1677,7 @@ function renderOrumQuestion() {
         optBtn.onclick = () => {
             if (orumQuiz.checked) return;
             orumQuiz.selected = optBtn.dataset.val;
-            body.querySelectorAll('.orum-opt').forEach(b => {
-                b.classList.remove('ring-2', 'ring-primary', 'scale-[1.01]');
-            });
+            body.querySelectorAll('.orum-opt').forEach(b => b.classList.remove('ring-2', 'ring-primary', 'scale-[1.01]'));
             optBtn.classList.add('ring-2', 'ring-primary', 'scale-[1.01]');
             btn.disabled = false;
         };
@@ -1679,10 +1685,7 @@ function renderOrumQuestion() {
 }
 
 function triggerOrumQuizAction() {
-    if (orumQuiz.failed) {
-        closeOrumQuiz();
-        return;
-    }
+    if (orumQuiz.failed) { closeOrumQuiz(); return; }
     const q = orumQuiz.questions[orumQuiz.idx];
     const btn = document.getElementById('orum-quiz-action-btn');
     const footer = document.getElementById('orum-quiz-footer');
@@ -1692,23 +1695,19 @@ function triggerOrumQuizAction() {
     if (!orumQuiz.checked) {
         orumQuiz.checked = true;
         const isCorrect = orumQuiz.selected === q.ans;
-
         document.querySelectorAll('.orum-opt').forEach(b => {
             if (b.dataset.val === q.ans) b.classList.add('border-green-500', 'bg-green-500/20');
             else if (b.dataset.val === orumQuiz.selected && !isCorrect) b.classList.add('border-red-500', 'bg-red-500/20');
         });
-
         if (isCorrect) {
             footer.className = 'border-t border-green-500 bg-green-500/15 px-4 sm:px-8 py-4 text-green-700 dark:text-green-300';
             fTitle.textContent = 'Doğru!';
-            // Sadece harf sorularında renkli açıklama göster, diğerlerinde tekrarlama
             fSub.innerHTML = q.isLetter && q.noteHtml ? q.noteHtml : '';
             btn.textContent = 'Devam Et';
         } else {
             orumQuiz.wrongs++;
             orumQuiz.hearts = Math.max(0, orumQuiz.hearts - 1);
             document.getElementById('orum-quiz-hearts').textContent = orumQuiz.hearts;
-
             if (orumQuiz.node.prevKeys && q.sourceLetter) {
                 const weakKey = findLessonKeyForLetter(q.sourceLetter, orumQuiz.node.groupOffset || 0);
                 if (weakKey) {
@@ -1719,14 +1718,10 @@ function triggerOrumQuizAction() {
                     }
                 }
             }
-
             footer.className = 'border-t border-red-500 bg-red-500/15 px-4 sm:px-8 py-4 text-red-700 dark:text-red-300';
             fTitle.textContent = orumQuiz.hearts === 0 ? 'Canların bitti!' : `Yanlış (${orumQuiz.hearts} can kaldı)`;
-            if (q.isLetter && q.noteHtml) {
-                fSub.innerHTML = q.noteHtml;
-            } else {
-                fSub.textContent = q.note || '';
-            }
+            if (q.isLetter && q.noteHtml) fSub.innerHTML = q.noteHtml;
+            else fSub.textContent = q.note || '';
             btn.textContent = orumQuiz.hearts === 0 ? 'Sonucu Gör' : 'Devam Et';
         }
     } else {
@@ -1748,25 +1743,16 @@ function triggerOrumQuizAction() {
         if (orumQuiz.idx >= orumQuiz.questions.length) {
             const node = orumQuiz.node;
             if (node.step) {
-                if (!learnState.completedKeys.includes(node.key)) {
-                    learnState.completedKeys.push(node.key);
-                }
+                if (!learnState.completedKeys.includes(node.key)) learnState.completedKeys.push(node.key);
                 learnState.weakKeys = (learnState.weakKeys || []).filter(k => k !== node.key);
-
                 if (node.prevKeys) {
-                    node.prevKeys.forEach(pk => {
-                        if (!learnState.completedKeys.includes(pk)) {
-                            learnState.completedKeys.push(pk);
-                        }
-                    });
+                    node.prevKeys.forEach(pk => { if (!learnState.completedKeys.includes(pk)) learnState.completedKeys.push(pk); });
                 }
-
                 if (node.step >= learnState.unlockedStep && node.step < ORUM_PATH_NODES.length) {
                     learnState.unlockedStep = node.step + 1;
                 }
             }
             if (isTestsUnlocked()) learnState.testsUnlocked = true;
-
             const earnedPoints = getPointsForNode(node, orumQuiz.hearts);
             learnState.points += earnedPoints;
             saveLearnState();
@@ -1787,6 +1773,8 @@ async function fetchWords() {
         const res = await fetch(url); 
         allWords = await res.json(); 
         customizeHeaderNav();
+        setupHomeLayout();
+        tightenGlobalSpacing();
         initButtons(); 
         setupSearch(); 
         calculateStats(); 
