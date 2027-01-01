@@ -26,6 +26,12 @@ const PAGE_SIZE = 36;
 const customAlphabet = "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVXYZ".split("");
 const latinToGreekMap = { "a":"Α","A":"Α", "b":"Β","B":"Β", "c":"J","C":"J", "ç":"C","Ç":"C", "d":"D","D":"D", "e":"Ε","E":"Ε", "f":"F","F":"F", "g":"G","G":"G", "ğ":"Γ","Ğ":"Γ", "h":"Η","H":"Η", "ı":"Ь","I":"Ь", "i":"Ͱ","İ":"Ͱ", "j":"Σ","J":"Σ", "k":"Κ","K":"Κ", "l":"L","L":"L", "m":"Μ","M":"Μ", "n":"Ν","N":"Ν", "o":"Q","O":"Q", "ö":"Ω","Ö":"Ω", "p":"Π","P":"Π", "r":"Ρ","R":"Ρ", "s":"S","S":"S", "ş":"Ш","Ş":"Ш", "t":"Τ","T":"Τ", "u":"U","U":"U", "ü":"Υ","Ü":"Υ", "v":"V","V":"V", "x":"Ψ","X":"Ψ", "y":"R","Y":"R", "z":"Ζ","Z":"Z" };
 
+// İstatistik ve uzunluk/hece hesaplamalarında tire (-) ve sonrasını yok say
+function getCountableText(str) {
+    if (!str) return "";
+    return str.split('-')[0].trim();
+}
+
 // Şapkalı harfleri normalize et (â->A, î->I, û->U vb.)
 function normalizeCircumflex(str) {
     if (!str) return "";
@@ -503,14 +509,16 @@ function isLetterTypeEntry(wordObj) {
 }
 
 function getWordLengthCount(word) {
-    if (!word) return 0;
-    return word.replace(/\s/g, '').length;
+    const countable = getCountableText(word);
+    if (!countable) return 0;
+    return countable.replace(/\s/g, '').length;
 }
 
-// Türkçe ünlüleri (şapkalı ünlüler dahil) sayarak hece sayısı hesapla
+// Türkçe ünlüleri (şapkalı ünlüler dahil) sayarak hece sayısı hesapla (tire öncesi)
 function getSyllableCount(word) {
-    if (!word) return 0;
-    const cleaned = normalizeCircumflex(word).toLocaleLowerCase('tr-TR');
+    const countable = getCountableText(word);
+    if (!countable) return 0;
+    const cleaned = normalizeCircumflex(countable).toLocaleLowerCase('tr-TR');
     const matches = cleaned.match(/[aeıioöuü]/g);
     return matches ? matches.length : 0;
 }
@@ -870,13 +878,37 @@ function toggleEtyDirection() { etySortConfig.direction = etySortConfig.directio
 function renderAlphabetStats() {
     const container = document.getElementById('stats-container'); if (!container) return;
     let totalChars = 0; let totalEntries = 0;
-    allWords.forEach(w => { if (w.Sözcük) { totalEntries++; totalChars += w.Sözcük.replace(/\s/g, '').length; } });
+    allWords.forEach(w => {
+        if (w.Sözcük) {
+            const countable = getCountableText(w.Sözcük);
+            if (countable) {
+                totalEntries++;
+                totalChars += countable.replace(/\s/g, '').length;
+            }
+        }
+    });
     
     let statsData = customAlphabet.filter(h => h !== " ").map(harf => {
-        const startsWithCount = allWords.filter(w => w.Sözcük && normalizeString(w.Sözcük).startsWith(normalizeString(harf))).length;
+        const normHarf = normalizeString(harf);
+        const startsWithCount = allWords.filter(w => {
+            if (!w.Sözcük) return false;
+            const countable = getCountableText(w.Sözcük);
+            return countable && normalizeString(countable).startsWith(normHarf);
+        }).length;
         let totalOccurrence = 0; 
-        allWords.forEach(w => { if (w.Sözcük) totalOccurrence += (normalizeString(w.Sözcük).split(normalizeString(harf)).length - 1); });
-        return { harf, başta: startsWithCount, baştaPct: (startsWithCount / totalEntries * 100).toFixed(1), toplam: totalOccurrence, toplamPct: (totalOccurrence / totalChars * 100).toFixed(1) };
+        allWords.forEach(w => {
+            if (w.Sözcük) {
+                const countable = getCountableText(w.Sözcük);
+                if (countable) totalOccurrence += (normalizeString(countable).split(normHarf).length - 1);
+            }
+        });
+        return {
+            harf,
+            başta: startsWithCount,
+            baştaPct: totalEntries > 0 ? (startsWithCount / totalEntries * 100).toFixed(1) : '0.0',
+            toplam: totalOccurrence,
+            toplamPct: totalChars > 0 ? (totalOccurrence / totalChars * 100).toFixed(1) : '0.0'
+        };
     });
 
     statsData.sort((a, b) => {
