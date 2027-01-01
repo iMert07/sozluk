@@ -275,7 +275,7 @@ function updateHomeLearnBanner() {
     banner.innerHTML = `
         <div class="space-y-1">
             <div class="text-2xl sm:text-3xl font-bold leading-tight">${conv('Eğlenerek Öğren')}</div>
-            <div class="text-xs sm:text-sm opacity-90">${conv('Orum Dili harflerini kelimelerini keşfetmek için tıkla!')}</div>
+            <div class="text-xs sm:text-sm opacity-90">${conv('Orum Dili harflerini ve kelimelerini keşfetmek için tıkla!')}</div>
         </div>
         <div class="shrink-0 bg-white/15 border border-white/30 px-4 py-2 rounded-xl font-bold text-sm sm:text-base whitespace-nowrap">
             ${conv(ptsText)}
