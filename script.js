@@ -1,666 +1,272 @@
-let allWords = [];
-let lastSelectedWord = null;
-let currentRandomWord = null;
-let isGreek = false;
-let currentSelectedLetter = null;
-let currentLetterPage = 0;
-let sortConfig = { key: 'harf', direction: 'asc' }; 
-let etySortConfig = { key: 'label', direction: 'asc' }; 
-
-let activeOriginFilter = null;
-let currentOriginPage = 0;
-
-let activeTypeFilter = null; // "Fiil", "Canlı", "Renk", "Element"
-let activeTypeTitle = null;  // "Fiiller", "Canlılar", "Renkler", "Elementler"
-let currentTypePage = 0;
-
-let searchHistory = JSON.parse(localStorage.getItem('orum_history')) || [];
-
-const PAGE_SIZE = 36;
-const customAlphabet = "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVXYZ".split("");
-const latinToGreekMap = { "a":"Α","A":"Α", "b":"Β","B":"Β", "c":"J","C":"J", "ç":"C","Ç":"C", "d":"D","D":"D", "e":"Ε","E":"Ε", "f":"F","F":"F", "g":"G","G":"G", "ğ":"Γ","Ğ":"Γ", "h":"Η","H":"Η", "ı":"Ь","I":"Ь", "i":"Ͱ","İ":"Ͱ", "j":"Σ","J":"Σ", "k":"Κ","Κ":"Κ", "l":"L","L":"L", "m":"Μ","M":"Μ", "n":"Ν","N":"Ν", "o":"Q","O":"Q", "ö":"Ω","Ö":"Ω", "p":"Π","P":"Π", "r":"Ρ","R":"Ρ", "s":"S","S":"S", "ş":"Ш","Ş":"Ш", "t":"Τ","T":"Τ", "u":"U","U":"U", "ü":"Υ","Ü":"Υ", "v":"V","V":"V", "x":"Ψ","X":"Ψ", "y":"R","Y":"R", "z":"Ζ","Z":"Z" };
-const translations = { 
-    'tr': { 
-        'title': 'Orum Dili', 'nav_stats': 'Harf Dağılımı', 'nav_ety': 'Köken Dağılımı',
-        'nav_fiiller': 'Fiiller', 'nav_canlilar': 'Canlılar', 'nav_renkler': 'Renkler', 'nav_elementler': 'Elementler',
-        'about_page_text': 'Çeviri', 'feedback_button_text': 'Geri Bildirim', 
-        'search_placeholder': 'Kelime ara...', 'about_title': 'Hoş Geldiniz', 
-        'about_text_1': 'Bu sözlük, Orum Diline ait kelimeleri ve kökenlerini keşfetmeniz için hazırlanmıştır. Bu dil, Anadolu Türkçesinin özleştirilmesiyle ve kolaylaştırılmasıyla ve ayrıca Azerbaycan Türkçesinden esintilerle oluşturulan yapay bir dildir. Amacım, dilimizin öz zenginliğini kanıtlamaktır. Ancak yapay etkiler görebileceğinizi de unutmayın.',
-        'about_text_2': 'Herhangi bir geri bildiriminiz, öneriniz veya yeni sözcük ekleme isteğiniz varsa; lütfen yukarıdaki menüden "Geri Bildirim" butonunu kullanarak bana ulaşın. Katkılarınızla bu sözlüğü daha da zenginleştirebiliriz!',
-        'feedback_title': 'Geri Bildirim', 'feedback_placeholder': 'Mesajınız...', 
-        'feedback_cancel': 'İptal', 'feedback_send': 'Gönder', 
-        'synonyms_title': 'Eş Anlamlılar', 'description_title': 'Açıklama', 
-        'example_title': 'Örnek', 'etymology_title': 'Köken', 'no_result': 'Sonuç bulunamadı',
-        'random_title': 'Keşfet',
-        'feedback_contact_label': 'Size Nasıl Ulaşabilirim?',
-        'feedback_contact_placeholder': 'İsteğe bağlı'
-    } 
-};
-
-function showNotification(message, title = "Bilgilendirme") {
-    const modal = document.getElementById('notificationModal');
-    document.getElementById('notificationTitle').innerText = title;
-    document.getElementById('notificationMessage').innerText = message;
-    modal.classList.remove('hidden');
-}
-
-function closeNotification() {
-    document.getElementById('notificationModal').classList.add('hidden');
-}
-
-function initButtons() {
-    ['theme-toggle', 'alphabet-toggle'].forEach(id => {
-        const btn = document.getElementById(id);
-        if(btn) {
-            const newBtn = btn.cloneNode(true);
-            btn.parentNode.replaceChild(newBtn, btn);
+<!DOCTYPE html>
+<html class="dark" lang="tr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Orum Dili</title>
+    <link href="https://fonts.googleapis.com" rel="preconnect"/>
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+    <link href="https://fonts.googleapis.com/css2?family=Clear+Sans:wght@400;700&display=swap" rel="stylesheet"/>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#1193d4",
+                        "background-light": "#f6f7f8",
+                        "background-dark": "#101c22",
+                        "foreground-light": "#101c22",
+                        "foreground-dark": "#f6f7f8",
+                        "subtle-light": "#e3e5e7",
+                        "subtle-dark": "#1d2b33",
+                        "muted-light": "#6b7280",
+                        "muted-dark": "#9ca3af"
+                    },
+                    fontFamily: { "display": ["Clear Sans", "sans-serif"] },
+                    borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" },
+                },
+            },
         }
-    });
-
-    document.getElementById('theme-toggle')?.addEventListener('click', () => {
-        document.documentElement.classList.toggle('dark');
-        localStorage.setItem('color-theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
-        updateThemeIcons();
-    });
-
-    document.getElementById('alphabet-toggle')?.addEventListener('click', () => {
-        isGreek = !isGreek;
-        document.getElementById('alphabet-toggle-latin')?.classList.toggle('hidden', isGreek);
-        document.getElementById('alphabet-toggle-cyrillic')?.classList.toggle('hidden', !isGreek);
-        updateText(isGreek ? 'gr' : 'tr');
-        calculateStats(); 
-        renderRandomWord(false);
-
-        const resultDiv = document.getElementById('result');
-        if (lastSelectedWord && resultDiv && resultDiv.innerHTML.trim() !== "") {
-            showResult(lastSelectedWord);
-            return; // Kelime kartı açıkken arkadaki listelerin tetiklenip kartı kapatmasını önler
+        if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark')
         }
-
-        if (!document.getElementById('alphabet-section').classList.contains('hidden')) {
-            if (activeOriginFilter) {
-                showEtymologyWordList(activeOriginFilter, currentOriginPage);
-            } else if (activeTypeFilter) {
-                showTypeWordList(activeTypeFilter, activeTypeTitle, currentTypePage);
-            } else if (currentSelectedLetter) {
-                renderAlphabet();
-                showLetterResults(currentSelectedLetter, currentLetterPage);
-            }
-        }
-        if (!document.getElementById('stats-section')?.classList.contains('hidden')) renderAlphabetStats();
-        if (!document.getElementById('ety-section')?.classList.contains('hidden')) renderEtymologyStats();
-    });
-    updateThemeIcons();
-}
-
-function updateThemeIcons() {
-    const isDark = document.documentElement.classList.contains('dark');
-    document.getElementById('theme-toggle-dark-icon')?.classList.toggle('hidden', isDark);
-    document.getElementById('theme-toggle-light-icon')?.classList.toggle('hidden', !isDark);
-}
-
-function addToHistory(wordData, clickedText, subText = null) {
-    searchHistory = searchHistory.filter(h => h.clickedText !== clickedText);
-    searchHistory.unshift({ wordData, clickedText, subText });
-    if (searchHistory.length > 12) searchHistory.pop();
-    localStorage.setItem('orum_history', JSON.stringify(searchHistory));
-}
-
-function renderHistory() {
-    const div = document.getElementById('suggestions');
-    const cont = document.getElementById('suggestions-container');
-    div.innerHTML = '';
-    if (searchHistory.length === 0) return;
-    searchHistory.forEach(item => {
-        const d = document.createElement('div');
-        d.className = 'suggestion cursor-pointer p-4 hover:bg-background-light dark:hover:bg-background-dark border-b border-subtle-light dark:border-subtle-dark last:border-b-0 select-none flex items-baseline gap-2 bg-transparent';
-        const display = isGreek ? convertToGreek(item.clickedText) : item.clickedText;
-        const subDisplay = item.subText ? (isGreek ? convertToGreek(item.subText) : item.subText) : '';
-        d.innerHTML = `<span class="font-bold text-foreground-light dark:text-foreground-dark">${display}</span>${item.subText ? `<span class="opacity-50 ml-2 text-sm text-muted-light dark:text-muted-dark">${subDisplay}</span>` : ''}`;
-        d.onclick = () => selectWord(item.wordData, item.clickedText, false, item.subText, true);
-        div.appendChild(d);
-    });
-    cont.classList.remove('hidden');
-}
-
-function setupSearch() {
-    const input = document.getElementById('searchInput');
-    const container = document.getElementById('suggestions-container');
-
-    input?.addEventListener('focus', () => { if (!input.value.trim()) renderHistory(); });
-
-    input?.addEventListener('input', function () {
-        const q = normalizeString(this.value.trim());
-        if (!q) { renderHistory(); return; }
-        const matches = allWords.filter(row => {
-            const sozcuk = normalizeString(row.Sözcük || "");
-            const bilimsel = normalizeString(row.Bilimsel || "");
-            const esAnlam = normalizeString(row['Eş Anlamlılar'] || "");
-            const synArray = esAnlam.split(',').map(s => s.trim());
-            return sozcuk.startsWith(q) || bilimsel.startsWith(q) || synArray.some(s => s.startsWith(q));
-        });
-        displaySuggestions(matches, q);
-    });
-
-    document.addEventListener('click', (e) => {
-        if (!e.target.closest('.relative')) container.classList.add('hidden');
-    });
-}
-
-function displaySuggestions(matches, q) {
-    const div = document.getElementById('suggestions');
-    const cont = document.getElementById('suggestions-container');
-    div.innerHTML = '';
-    if (matches.length === 0) { 
-        div.innerHTML = `<div class="p-4 text-sm opacity-50 bg-transparent">Sonuç bulunamadı</div>`; 
-        cont.classList.remove('hidden'); return; 
-    }
-    matches.slice(0, 15).forEach(m => {
-        const d = document.createElement('div');
-        d.className = 'suggestion cursor-pointer p-4 bg-transparent hover:bg-background-light dark:hover:bg-background-dark border-b border-subtle-light dark:border-subtle-dark last:border-b-0 select-none flex items-baseline gap-2';
-        let displayMain = m.Sözcük;
-        let displaySub = "";
-        const sozcuk = normalizeString(m.Sözcük || "");
-        const bilimsel = normalizeString(m.Bilimsel || "");
-        if (!sozcuk.startsWith(q)) {
-            if (bilimsel.startsWith(q)) {
-                displayMain = m.Bilimsel; displaySub = m.Sözcük;
-            } else {
-                const foundSyn = m['Eş Anlamlılar']?.split(',').map(s => s.trim()).find(s => normalizeString(s).startsWith(q));
-                if(foundSyn) { displayMain = foundSyn; displaySub = m.Sözcük; }
-            }
-        }
-        const mainText = isGreek ? convertToGreek(displayMain) : displayMain;
-        const subText = displaySub ? (isGreek ? convertToGreek(displaySub) : displaySub) : "";
-        d.innerHTML = `<span class="font-bold text-foreground-light dark:text-foreground-dark">${mainText}</span>${subText ? `<span class="opacity-50 ml-2 text-sm text-muted-light dark:text-muted-dark">${subText}</span>` : ''}`;
-        d.onclick = () => selectWord(m, displayMain, false, displaySub, true);
-        div.appendChild(d);
-    });
-    cont.classList.remove('hidden');
-}
-
-function selectWord(wordData, pText, forceNoHistory = false, subText = null, fromSearch = false) { 
-    lastSelectedWord = wordData; 
-    document.getElementById('searchInput').value = isGreek ? convertToGreek(pText) : pText; 
-    document.getElementById('suggestions-container').classList.add('hidden'); 
-    if (!forceNoHistory) addToHistory(wordData, pText, subText);
-    if (fromSearch) {
-        hideAllSections();
-    } else {
-        document.getElementById('welcome-box')?.classList.add('hidden');
-        document.getElementById('random-word-card')?.classList.add('hidden');
-        document.getElementById('stats-card')?.classList.add('hidden');
-    }
-    showResult(wordData); 
-    setTimeout(() => { document.getElementById('result')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 100); 
-}
-
-function hideAllSections() {
-    activeOriginFilter = null;
-    activeTypeFilter = null;
-    activeTypeTitle = null;
-    currentSelectedLetter = null;
-    ['welcome-box', 'random-word-card', 'stats-card', 'alphabet-section', 'stats-section', 'ety-section'].forEach(id => {
-        document.getElementById(id)?.classList.add('hidden');
-    });
-    const res = document.getElementById('result');
-    if(res) res.innerHTML = '';
-}
-
-function showPage(pageId) {
-    hideAllSections();
-    if (pageId === 'home') {
-        document.getElementById('welcome-box').classList.remove('hidden');
-        document.getElementById('random-word-card').classList.remove('hidden');
-        document.getElementById('stats-card').classList.remove('hidden');
-        document.getElementById('searchInput').value = '';
-        renderRandomWord(false);
-    }
-}
-
-function showKelimelerPage(letter = "A") { 
-    hideAllSections(); 
-    document.getElementById('alphabet-section').classList.remove('hidden'); 
-    currentSelectedLetter = letter; 
-    currentLetterPage = 0;
-    renderAlphabet(); 
-    showLetterResults(letter, 0); 
-}
-
-function showStatsPage() { 
-    hideAllSections(); 
-    document.getElementById('stats-section').classList.remove('hidden'); 
-    renderAlphabetStats(); 
-}
-
-function showEtyPage() { 
-    hideAllSections(); 
-    document.getElementById('ety-section').classList.remove('hidden'); 
-    renderEtymologyStats(); 
-}
-
-function showFiillerPage() {
-    showTypeWordList("Fiil", "Fiiller", 0);
-}
-
-function showCanlilarPage() {
-    showTypeWordList("Canlı", "Canlılar", 0);
-}
-
-function showRenklerPage() {
-    showTypeWordList("Renk", "Renkler", 0);
-}
-
-function showElementlerPage() {
-    showTypeWordList("Element", "Elementler", 0);
-}
-
-function showTypeWordList(targetType, titleName, page = 0) {
-    activeTypeFilter = targetType;
-    activeTypeTitle = titleName;
-    currentTypePage = page;
-    activeOriginFilter = null;
-    currentSelectedLetter = null;
-
-    ['welcome-box', 'random-word-card', 'stats-card', 'stats-section', 'ety-section'].forEach(id => {
-        document.getElementById(id)?.classList.add('hidden');
-    });
-    const res = document.getElementById('result');
-    if(res) res.innerHTML = '';
-
-    const section = document.getElementById('alphabet-section');
-    section.classList.remove('hidden');
-    
-    const list = document.getElementById('alphabet-list');
-    if (list) {
-        const labelText = isGreek ? convertToGreek(titleName) : titleName;
-        const backText = isGreek ? convertToGreek("Geri Dön") : "Geri Dön";
-        list.innerHTML = `<div class="col-span-full py-2 px-4 text-center font-bold text-primary text-lg flex flex-wrap items-center justify-center gap-4"><span>${labelText}</span><button onclick="showPage('home')" class="text-xs bg-muted-light/20 px-3 py-1 rounded-lg hover:bg-primary hover:text-white transition-colors">${backText}</button></div>`;
-    }
-    
-    const resultsDiv = document.getElementById('letter-results'); 
-    const pagDiv = document.getElementById('alphabet-pagination');
-    resultsDiv.innerHTML = ""; 
-    pagDiv.innerHTML = "";
-
-    const filtered = allWords.filter(w => {
-        if (!w.Sözcük || w.Sözcük.trim() === "") return false;
-        const wordType = w.Tür ? w.Tür.trim() : "";
-        return normalizeString(wordType).includes(normalizeString(targetType));
-    }).sort((a,b) => a.Sözcük.localeCompare(b.Sözcük, 'tr'));
-
-    const start = page * PAGE_SIZE; 
-    const end = start + PAGE_SIZE;
-    filtered.slice(start, end).forEach(item => {
-        const b = document.createElement('button'); 
-        b.className = "text-left p-3 rounded bg-white/5 border border-subtle-light dark:border-subtle-dark hover:border-primary transition-all truncate font-semibold text-sm select-none text-foreground-light dark:text-foreground-dark shadow-sm";
-        b.innerText = isGreek ? convertToGreek(item.Sözcük) : item.Sözcük;
-        b.onclick = () => selectWord(item, item.Sözcük, false, null, false); 
-        resultsDiv.appendChild(b);
-    });
-
-    if (filtered.length > PAGE_SIZE) {
-        pagDiv.classList.remove('hidden');
-        for (let i = 0; i < Math.ceil(filtered.length / PAGE_SIZE); i++) {
-            const pBtn = document.createElement('button'); 
-            pBtn.className = `w-10 h-10 flex items-center justify-center rounded font-bold transition-all select-none ${i === page ? 'bg-primary text-white' : 'bg-subtle-light/50 dark:bg-subtle-dark hover:bg-primary/20'}`;
-            pBtn.innerText = i + 1; 
-            pBtn.onclick = () => { 
-                showTypeWordList(targetType, titleName, i); 
-            };
-            pagDiv.appendChild(pBtn);
-        }
-    }
-}
-
-function showResult(word) {
-    const resultDiv = document.getElementById('result');
-    const convert = (val) => isGreek ? convertToGreek(val) : val;
-
-    let colorHex = "";
-    const textToCheck = (word.Bilimsel || "") + " " + (word.Köken || "");
-    const colorMatch = textToCheck.match(/#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})/);
-    if (colorMatch) {
-        colorHex = colorMatch[0];
-    }
-
-    // Bilimsel alanında sadece renk kodu varsa metin olarak tekrar yazdırılmasın
-    let bilimselText = word.Bilimsel || "";
-    if (colorHex && bilimselText.trim().replace(/\//g, '') === colorHex.replace('#', '')) {
-        bilimselText = "";
-    }
-
-    resultDiv.innerHTML = `
-        <div class="bg-subtle-light dark:bg-subtle-dark rounded-lg sm:rounded-xl overflow-hidden shadow-md border border-subtle-light dark:border-subtle-dark mt-8 animate-fade-in">
-            ${colorHex ? `<div class="w-full h-4" style="background-color: ${colorHex};" title="${colorHex}"></div>` : ''}
-            <div class="p-4 sm:p-6">
-                <div class="mb-5">
-                    <h2 class="text-4xl font-bold text-primary">${convert(word.Sözcük)}</h2>
-                    ${bilimselText ? `<p class="text-base text-muted-light dark:text-muted-dark opacity-70 mt-1">${bilimselText}</p>` : ''}
-                    ${word.Tür ? `<p class="text-sm opacity-60 mt-0.5">${convert(word.Tür)}</p>` : ''}
-                </div>
-                <hr class="border-t border-subtle-light dark:border-subtle-dark my-5">
-                <div class="space-y-6">
-                    ${word.Açıklama ? `<div><h3 class="text-primary font-bold text-lg mb-1">Açıklama</h3><p class="text-base leading-relaxed">${convert(word.Açıklama)}</p></div>` : ''}
-                    ${word.Köken ? `<div><h3 class="text-primary font-bold text-lg mb-1">Köken</h3><p class="text-base leading-relaxed">${convert(word.Köken)}</p></div>` : ''}
-                    ${word.Örnek ? `<div><h3 class="text-primary font-bold text-lg mb-1">Örnek</h3><p class="text-base border-l-4 border-primary/40 pl-4 py-1">${convert(word.Örnek)}</p></div>` : ''}
-                    ${word['Eş Anlamlılar'] ? `<div><h3 class="text-primary font-bold text-lg mb-1">Eş Anlamlılar</h3><p class="text-base">${convert(word['Eş Anlamlılar'])}</p></div>` : ''}
+    </script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-foreground-light dark:text-foreground-dark">
+    <div class="flex flex-col min-h-screen">
+        <header class="border-b border-subtle-light dark:border-subtle-dark sticky top-0 z-40 bg-background-light/80 dark:bg-background-dark/80 backdrop-blur-md">
+            <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex items-center justify-between h-16">
+                    <div class="flex items-center gap-4 md:gap-8">
+                        <div class="flex items-center gap-2 text-foreground-light dark:text-foreground-dark cursor-pointer group" onclick="showPage('home')">
+                            <svg class="h-8 w-8 text-primary transition-transform group-hover:scale-105" fill="none" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M39.5563 34.1455V13.8546C39.5563 15.708 36.8773 17.3437 32.7927 18.3189C30.2914 18.916 27.263 19.2655 24 19.2655C20.737 19.2655 17.7086 18.916 15.2073 18.3189C11.1227 17.3437 8.44365 15.708 8.44365 13.8546V34.1455C8.44365 35.9988 11.1227 37.6346 15.2073 38.6098C17.7086 39.2069 20.737 39.5564 24 39.5564C27.1288 39.5564 30.2914 39.2069 32.7927 38.6098C36.8773 37.6346 39.5563 35.9988 39.5563 34.1455Z" fill="currentColor"></path>
+                                <path clip-rule="evenodd" d="M10.4485 13.8519C10.4749 13.9271 10.6203 14.246 11.379 14.7361C12.298 15.3298 13.7492 15.9145 15.6717 16.3735C18.0007 16.9296 20.8712 17.2655 24 17.2655C27.1288 17.2655 29.9993 16.9296 32.3283 16.3735C34.2508 15.9145 35.702 15.3298 36.621 14.7361C37.3796 14.246 37.5251 13.9271 37.5515 13.8519C37.5287 13.7876 37.4333 13.5973 37.0635 13.2931C36.5266 12.8516 35.6288 12.3647 34.343 11.9175C31.79 11.0295 28.1333 10.4437 24 10.4437C19.8667 10.4437 16.2099 11.0295 13.657 11.9175C12.3712 12.3647 11.4734 12.8516 10.9365 13.2931C10.5667 13.5973 10.4713 13.7876 10.4485 13.8519ZM37.5563 18.7877C36.3176 19.3925 34.8502 19.8839 33.2571 20.2642C30.5836 20.9025 27.3973 21.2655 24 21.2655C20.6027 21.2655 17.4164 20.9025 14.7429 20.2642C13.1498 19.8839 11.6824 19.3925 10.4485 18.7877V34.1275C10.4515 34.1545 10.5427 34.4867 11.379 35.027C12.298 35.6207 13.7492 36.2054 15.6717 36.6644C18.0007 37.2205 20.8712 37.5564 24 37.5564C27.1288 37.5564 29.9993 37.2205 32.3283 36.6644C34.2508 36.2054 35.702 35.6207 36.621 35.027C37.4573 34.4867 37.5485 34.1546 37.5563 34.1275V18.7877ZM41.5563 13.8546V34.1455C41.5563 36.1078 40.158 37.5042 38.7915 38.3869C37.3498 39.3182 35.4192 40.0389 33.2571 40.5551C30.5836 41.1934 27.3973 41.5564 24 41.5564C20.6027 41.5564 17.4164 41.1934 14.7429 40.5551C12.5808 40.0389 10.6502 39.3182 9.20848 38.3869C7.84205 37.5042 6.44365 36.1078 6.44365 34.1455L6.44365 13.8546C6.44365 12.2684 7.37223 11.0454 8.39581 10.2036C9.43325 9.3505 10.8137 8.67141 12.343 8.13948C15.4203 7.06909 19.5418 6.44366 24 6.44366C28.4582 6.44366 32.5797 7.06909 35.657 8.13948C37.1863 8.67141 38.5667 9.3505 39.6042 10.2036C40.6278 11.0454 41.5563 12.2684 41.5563 13.8546Z" fill="currentColor" fill-rule="evenodd"></path>
+                            </svg>
+                            <h1 class="text-xl font-bold" data-key="title">Orum Dili</h1>
+                        </div>
+                        <nav class="hidden md:flex items-center gap-6">
+                            <a class="text-base font-bold text-primary hover:opacity-80 transition-opacity cursor-pointer flex items-center gap-1" onclick="showLearnPage()" data-key="nav_learn">Öğren</a>
+                            <a class="text-base font-medium hover:text-primary transition-colors cursor-pointer" onclick="showStatsPage()" data-key="nav_stats">Harf Dağılımı</a>
+                            <a class="text-base font-medium hover:text-primary transition-colors cursor-pointer" onclick="showEtyPage()" data-key="nav_ety">Köken Dağılımı</a>
+                            <a class="text-base font-medium hover:text-primary transition-colors cursor-pointer" onclick="showFiillerPage()" data-key="nav_fiiller">Fiiller</a>
+                            <a class="text-base font-medium hover:text-primary transition-colors cursor-pointer" onclick="showCanlilarPage()" data-key="nav_canlilar">Canlılar</a>
+                            <a class="text-base font-medium hover:text-primary transition-colors cursor-pointer" onclick="showRenklerPage()" data-key="nav_renkler">Renkler</a>
+                            <a class="text-base font-medium hover:text-primary transition-colors cursor-pointer" onclick="showElementlerPage()" data-key="nav_elementler">Elementler</a>
+                            <a class="text-base font-medium hover:text-primary transition-colors cursor-pointer" href="https://cevirici.vercel.app/" target="_blank" data-key="about_page_text">Çeviri</a>
+                            <a class="text-base font-medium hover:text-primary transition-colors cursor-pointer" onclick="toggleFeedbackForm()" data-key="feedback_button_text">Geri Bildirim</a>
+                        </nav>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button class="p-2 rounded-full hover:bg-subtle-light dark:hover:bg-subtle-dark transition-colors" id="alphabet-toggle" title="Alfabe Değiştir">
+                            <span id="alphabet-toggle-latin" class="w-6 h-6 text-lg font-bold">Σ</span>
+                            <span id="alphabet-toggle-cyrillic" class="w-6 h-6 text-lg font-bold hidden">S</span>
+                        </button>
+                        <button class="p-2 rounded-full hover:bg-subtle-light dark:hover:bg-subtle-dark transition-colors" id="theme-toggle" title="Tema Değiştir">
+                            <svg class="w-6 h-6 text-muted-light dark:text-muted-dark hidden" fill="currentColor" id="theme-toggle-dark-icon" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path></svg>
+                            <svg class="w-6 h-6 text-muted-light dark:text-muted-dark hidden" fill="none" id="theme-toggle-light-icon" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <circle cx="12" cy="12" r="5"></circle>
+                                <line x1="12" x2="12" y1="1" y2="3"></line>
+                                <line x1="12" x2="12" y1="21" y2="23"></line>
+                                <line x1="4.22" x2="5.64" y1="4.22" y2="5.64"></line>
+                                <line x1="18.36" x2="19.78" y1="18.36" y2="19.78"></line>
+                                <line x1="1" x2="3" y1="12" y2="12"></line>
+                                <line x1="21" x2="23" y1="12" y2="12"></line>
+                                <line x1="4.22" x2="5.64" y1="19.78" y2="18.36"></line>
+                                <line x1="18.36" x2="19.78" y1="5.64" y2="4.22"></line>
+                            </svg>
+                        </button>
+                        <button class="md:hidden p-2 rounded-md hover:bg-subtle-light dark:hover:bg-subtle-dark transition-colors" onclick="toggleMobileMenu()">
+                            <svg class="w-6 h-6 text-muted-light dark:text-muted-dark" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle>
+                            </svg>
+                        </button>
+                    </div>
                 </div>
             </div>
-        </div>`;
-}
+            <div id="mobile-menu" class="md:hidden hidden bg-subtle-light dark:bg-subtle-dark border-b border-subtle-light dark:border-subtle-dark py-2 px-4 shadow-md">
+                <a class="block text-base font-bold text-primary transition-colors cursor-pointer px-4 py-2" onclick="showLearnPage(); toggleMobileMenu();" data-key="nav_learn">Öğren</a>
+                <a class="block text-base font-medium hover:text-primary transition-colors cursor-pointer px-4 py-2" onclick="showStatsPage(); toggleMobileMenu();" data-key="nav_stats">Harf Dağılımı</a>
+                <a class="block text-base font-medium hover:text-primary transition-colors cursor-pointer px-4 py-2" onclick="showEtyPage(); toggleMobileMenu();" data-key="nav_ety">Köken Dağılımı</a>
+                <a class="block text-base font-medium hover:text-primary transition-colors cursor-pointer px-4 py-2" onclick="showFiillerPage(); toggleMobileMenu();" data-key="nav_fiiller">Fiiller</a>
+                <a class="block text-base font-medium hover:text-primary transition-colors cursor-pointer px-4 py-2" onclick="showCanlilarPage(); toggleMobileMenu();" data-key="nav_canlilar">Canlılar</a>
+                <a class="block text-base font-medium hover:text-primary transition-colors cursor-pointer px-4 py-2" onclick="showRenklerPage(); toggleMobileMenu();" data-key="nav_renkler">Renkler</a>
+                <a class="block text-base font-medium hover:text-primary transition-colors cursor-pointer px-4 py-2" onclick="showElementlerPage(); toggleMobileMenu();" data-key="nav_elementler">Elementler</a>
+                <a class="block text-base font-medium hover:text-primary transition-colors cursor-pointer px-4 py-2" href="https://cevirici.vercel.app/" target="_blank" data-key="about_page_text">Çeviri</a>
+                <a class="block text-base font-medium hover:text-primary transition-colors cursor-pointer px-4 py-2" onclick="toggleFeedbackForm(); toggleMobileMenu();" data-key="feedback_button_text">Geri Bildirim</a>
+            </div>
+        </header>
 
-function renderEtymologyStats() {
-    const container = document.getElementById('ety-container'); if (!container) return;
-    let etyMap = {}; let totalValidEntries = 0;
-    
-    allWords.forEach(w => {
-        if (!w.Sözcük || w.Sözcük.trim() === "") return;
-        totalValidEntries++;
-        let origin = "Türkçe"; let etyText = w.Köken ? w.Köken.trim() : "";
-        if (etyText !== "") {
-            if (etyText.toLowerCase().includes("kökenli")) {
-                let parts = etyText.split(/kökenli/i);
-                origin = parts[parts.length - 1].trim() || parts[parts.length - 2].trim().split(" ").pop();
-            } else { origin = etyText; }
-            if (origin.toLowerCase() === "türkçe") origin = "Türkçe (Melez)";
-        }
-        etyMap[origin] = (etyMap[origin] || 0) + 1;
-    });
+        <main class="flex-grow container mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+            <div id="home-content" class="max-w-4xl mx-auto">
+                <div class="relative mb-8 md:mb-12">
+                    <div class="absolute inset-y-0 left-0 pl-3 sm:pl-4 flex items-center pointer-events-none">
+                        <svg class="h-5 w-5 sm:h-6 sm:w-6 text-primary" fill="currentColor" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path>
+                        </svg>
+                    </div>
+                    <input class="w-full h-14 sm:h-16 pl-10 sm:pl-14 pr-4 text-base sm:text-lg bg-subtle-light dark:bg-subtle-dark border-0 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:outline-none placeholder:text-foreground-light dark:placeholder:text-foreground-dark font-semibold shadow-sm" id="searchInput" type="search" autocomplete="off" data-key="search_placeholder">
+                    <div id="suggestions-container" class="absolute top-full left-0 right-0 z-30 mt-2 rounded-lg sm:rounded-xl bg-subtle-light dark:bg-subtle-dark border border-subtle-light dark:border-subtle-dark shadow-xl hidden overflow-hidden">
+                        <div id="suggestions" class="max-h-[20rem] overflow-y-auto p-2"></div>
+                    </div>
+                </div>
 
-    let etyData = Object.keys(etyMap).map(key => ({ label: key, count: etyMap[key], percent: (etyMap[key] / totalValidEntries * 100).toFixed(1) }));
-    etyData.sort((a, b) => etySortConfig.key === 'label' ? (etySortConfig.direction === 'asc' ? a.label.localeCompare(b.label, 'tr') : b.label.localeCompare(a.label, 'tr')) : (etySortConfig.direction === 'asc' ? b.count - a.count : a.count - b.count));
-    
-    const t_dil = isGreek ? convertToGreek('Dil') : 'Dil';
-    const t_adet = isGreek ? convertToGreek('Adet') : 'Adet';
-    const t_oran = isGreek ? convertToGreek('Oran') : 'Oran';
-    
-    container.innerHTML = `<div class="col-span-full mb-8 flex justify-center items-center select-none"><div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2"><button onclick="setEtySort('label')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${etySortConfig.key === 'label' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_dil}</button><button onclick="setEtySort('count')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${etySortConfig.key === 'count' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_adet}</button><div class="h-8 w-[1px] bg-foreground-light/10 dark:bg-foreground-dark/10 mx-1"></div><button onclick="toggleEtyDirection()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-primary text-white shadow-md"><span class="text-xl font-bold">${etySortConfig.direction === 'asc' ? '↓' : '↑'}</span></button></div></div>`;
-    
-    etyData.forEach(item => {
-        const box = document.createElement('div'); 
-        box.className = "bg-subtle-light dark:bg-subtle-dark rounded-xl border border-subtle-light dark:border-subtle-dark overflow-hidden shadow-sm select-none hover:border-primary transition-all flex flex-col h-full cursor-pointer group";
-        box.onclick = () => showEtymologyWordList(item.label, 0);
-        box.innerHTML = `<div class="bg-primary/90 group-hover:bg-primary text-white text-center py-3 px-2 font-bold text-[13px] sm:text-sm leading-tight flex items-center justify-center min-h-[48px] transition-colors">${isGreek ? convertToGreek(item.label) : item.label}</div><div class="flex divide-x divide-subtle-light dark:divide-subtle-dark text-center mt-auto"><div class="flex-1 py-2 leading-tight"><p class="text-[9px] opacity-50 uppercase font-bold mb-0.5">${t_adet}</p><p class="text-base font-bold text-primary">${item.count}</p></div><div class="flex-1 py-2 leading-tight"><p class="text-[9px] opacity-50 uppercase font-bold mb-0.5">${t_oran}</p><p class="text-base font-bold">%${item.percent}</p></div></div>`;
-        container.appendChild(box);
-    });
-}
+                <!-- ==================== YENİ: ÖĞREN / OYUN BÖLÜMÜ ==================== -->
+                <div id="learn-section" class="hidden animate-fade-in">
+                    <!-- Üst Durum Çubuğu -->
+                    <div class="bg-primary text-white rounded-2xl p-6 mb-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-4 border-[#0d73a8]">
+                        <div>
+                            <span class="text-xs font-bold uppercase tracking-wider opacity-85">Orum Dili Öğrenme Yolu</span>
+                            <h2 class="text-2xl sm:text-3xl font-bold mt-1">Eğlenerek Öğren</h2>
+                            <p class="text-sm opacity-90 mt-1">Özel Orum harflerini ve sözlükteki kelimeleri düğümlere tıklayarak keşfet.</p>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <div class="bg-white/15 border border-white/25 rounded-xl px-4 py-2 text-center">
+                                <div class="text-[11px] uppercase font-bold opacity-80">XP</div>
+                                <div id="learn-xp" class="text-xl font-bold">0</div>
+                            </div>
+                            <div class="bg-white/15 border border-white/25 rounded-xl px-4 py-2 text-center">
+                                <div class="text-[11px] uppercase font-bold opacity-80">Akçe</div>
+                                <div id="learn-coins" class="text-xl font-bold">0</div>
+                            </div>
+                        </div>
+                    </div>
 
-function showEtymologyWordList(originName, page = 0) {
-    activeOriginFilter = originName;
-    currentOriginPage = page;
-    activeTypeFilter = null;
-    activeTypeTitle = null;
-    currentSelectedLetter = null;
+                    <!-- Hızlı Alfabe & Sınırsız Pratik -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-8">
+                        <div class="flex gap-2">
+                            <button onclick="toggleAlphabetGuide()" class="px-4 py-2 rounded-xl bg-subtle-light dark:bg-subtle-dark border border-subtle-light dark:border-subtle-dark hover:border-primary font-bold text-sm transition-colors">
+                                Alfabe Rehberi
+                            </button>
+                            <button onclick="startEndlessPractice()" class="px-4 py-2 rounded-xl bg-primary/15 text-primary border border-primary/30 hover:bg-primary hover:text-white font-bold text-sm transition-colors">
+                                Sınırsız Kelime Pratiği
+                            </button>
+                        </div>
+                        <button onclick="resetLearnProgress()" class="text-xs text-muted-light dark:text-muted-dark hover:text-red-500 transition-colors">
+                            İlerlemeyi Sıfırla
+                        </button>
+                    </div>
 
-    ['welcome-box', 'random-word-card', 'stats-card', 'stats-section', 'ety-section'].forEach(id => {
-        document.getElementById(id)?.classList.add('hidden');
-    });
-    const res = document.getElementById('result');
-    if(res) res.innerHTML = '';
+                    <!-- Açılır/Kapanır Alfabe Rehberi -->
+                    <div id="alphabet-guide-panel" class="hidden mb-8 p-5 bg-subtle-light dark:bg-subtle-dark rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm animate-fade-in">
+                        <h3 class="font-bold text-primary mb-3">Orum Alfabesi Dönüşüm Tablosu</h3>
+                        <div id="alphabet-guide-grid" class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-10 gap-2"></div>
+                    </div>
 
-    const section = document.getElementById('alphabet-section');
-    section.classList.remove('hidden');
-    
-    const list = document.getElementById('alphabet-list');
-    if (list) {
-        const labelText = isGreek ? convertToGreek("Köken: " + originName) : ("Köken: " + originName);
-        const backText = isGreek ? convertToGreek("Geri Dön") : "Geri Dön";
-        list.innerHTML = `<div class="col-span-full py-2 px-4 text-center font-bold text-primary text-lg flex flex-wrap items-center justify-center gap-4"><span>${labelText}</span><button onclick="showEtyPage()" class="text-xs bg-muted-light/20 px-3 py-1 rounded-lg hover:bg-primary hover:text-white transition-colors">${backText}</button></div>`;
-    }
-    
-    const resultsDiv = document.getElementById('letter-results'); 
-    const pagDiv = document.getElementById('alphabet-pagination');
-    resultsDiv.innerHTML = ""; 
-    pagDiv.innerHTML = "";
+                    <!-- Kıvrımlı Düğüm Yolu -->
+                    <div id="orum-path-container" class="py-6 flex flex-col items-center gap-8"></div>
+                </div>
 
-    const filtered = allWords.filter(w => {
-        if (!w.Sözcük || w.Sözcük.trim() === "") return false;
-        let origin = "Türkçe"; let etyText = w.Köken ? w.Köken.trim() : "";
-        if (etyText !== "") {
-            if (etyText.toLowerCase().includes("kökenli")) {
-                let parts = etyText.split(/kökenli/i);
-                origin = parts[parts.length - 1].trim() || parts[parts.length - 2].trim().split(" ").pop();
-            } else { origin = etyText; }
-            if (origin.toLowerCase() === "türkçe") origin = "Türkçe (Melez)";
-        }
-        return origin === originName;
-    }).sort((a,b) => a.Sözcük.localeCompare(b.Sözcük, 'tr'));
+                <div id="alphabet-section" class="hidden">
+                    <div id="alphabet-menu" class="mb-8 p-6 bg-subtle-light dark:bg-subtle-dark rounded-xl shadow-sm border border-subtle-light dark:border-subtle-dark">
+                        <div id="alphabet-list" class="flex flex-wrap justify-center gap-2"></div>
+                    </div>
+                    <div id="letter-results" class="mb-8 grid grid-cols-2 md:grid-cols-3 gap-4"></div>
+                    <div id="alphabet-pagination" class="mt-8 flex flex-wrap justify-center items-center gap-4 py-8 border-t border-subtle-light dark:border-subtle-dark hidden"></div>
+                </div>
 
-    const start = page * PAGE_SIZE; 
-    const end = start + PAGE_SIZE;
-    filtered.slice(start, end).forEach(item => {
-        const b = document.createElement('button'); 
-        b.className = "text-left p-3 rounded bg-white/5 border border-subtle-light dark:border-subtle-dark hover:border-primary transition-all truncate font-semibold text-sm select-none text-foreground-light dark:text-foreground-dark shadow-sm";
-        b.innerText = isGreek ? convertToGreek(item.Sözcük) : item.Sözcük;
-        b.onclick = () => selectWord(item, item.Sözcük, false, null, false); 
-        resultsDiv.appendChild(b);
-    });
+                <div id="stats-section" class="hidden">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4" id="stats-container"></div>
+                </div>
 
-    if (filtered.length > PAGE_SIZE) {
-        pagDiv.classList.remove('hidden');
-        for (let i = 0; i < Math.ceil(filtered.length / PAGE_SIZE); i++) {
-            const pBtn = document.createElement('button'); 
-            pBtn.className = `w-10 h-10 flex items-center justify-center rounded font-bold transition-all select-none ${i === page ? 'bg-primary text-white' : 'bg-subtle-light/50 dark:bg-subtle-dark hover:bg-primary/20'}`;
-            pBtn.innerText = i + 1; 
-            pBtn.onclick = () => { 
-                showEtymologyWordList(originName, i); 
-            };
-            pagDiv.appendChild(pBtn);
-        }
-    }
-}
+                <div id="ety-section" class="hidden">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3" id="ety-container"></div>
+                </div>
 
-function setEtySort(key) { etySortConfig.key = key; renderEtymologyStats(); }
-function toggleEtyDirection() { etySortConfig.direction = etySortConfig.direction === 'asc' ? 'desc' : 'asc'; renderEtymologyStats(); }
+                <div id="welcome-box" class="mb-6 p-6 bg-subtle-light dark:bg-subtle-dark rounded-lg sm:rounded-xl border-l-4 border-primary shadow-sm">
+                    <h2 class="text-xl font-bold mb-3 text-primary" data-key="about_title">Hoş Geldiniz</h2>
+                    <p class="text-base leading-relaxed mb-4" data-key="about_text_1">Bu sözlük, Orum Diline ait kelimeleri ve kökenlerini keşfetmeniz için hazırlanmıştır. Bu dil, Anadolu Türkçesinin özleştirilmesiyle ve kolaylaştırılmasıyla ve ayrıca Azerbaycan Türkçesinden esintilerle oluşturulan yapay bir dildir. Amacım, dilimizin öz zenginliğini kanıtlamaktır. Ancak yapay etkiler görebileceğinizi de unutmayın.</p>
+                    <p class="text-sm text-muted-light dark:text-muted-dark" data-key="about_text_2">Herhangi bir geri bildiriminiz, öneriniz veya yeni sözcük ekleme isteğiniz varsa; lütfen yukarıdaki menüden "Geri Bildirim" butonunu kullanarak bana ulaşın. Katkılarınızla bu sözlüğü daha da zenginleştirebiliriz!</p>
+                </div>
 
-function renderAlphabetStats() {
-    const container = document.getElementById('stats-container'); if (!container) return;
-    let totalChars = 0; let totalEntries = 0;
-    allWords.forEach(w => { if (w.Sözcük) { totalEntries++; totalChars += w.Sözcük.replace(/\s/g, '').length; } });
-    
-    let statsData = customAlphabet.filter(h => h !== " ").map(harf => {
-        const startsWithCount = allWords.filter(w => w.Sözcük && normalizeString(w.Sözcük).startsWith(normalizeString(harf))).length;
-        let totalOccurrence = 0; 
-        allWords.forEach(w => { if (w.Sözcük) totalOccurrence += (normalizeString(w.Sözcük).split(normalizeString(harf)).length - 1); });
-        return { harf, başta: startsWithCount, baştaPct: (startsWithCount / totalEntries * 100).toFixed(1), toplam: totalOccurrence, toplamPct: (totalOccurrence / totalChars * 100).toFixed(1) };
-    });
+                <!-- Rastgele Keşfet Kartı -->
+                <div id="random-word-card" class="mb-6 p-6 bg-subtle-light dark:bg-subtle-dark rounded-lg sm:rounded-xl border border-subtle-light dark:border-subtle-dark shadow-sm cursor-pointer hover:border-primary transition-all group">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-primary" data-key="random_title">Keşfet</span>
+                        <svg class="w-4 h-4 text-muted-light dark:text-muted-dark group-hover:text-primary transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                    </div>
+                    <h3 id="random-word-title" class="text-2xl font-bold text-foreground-light dark:text-foreground-dark mb-1"></h3>
+                    <p id="random-word-desc" class="text-base text-muted-light dark:text-muted-dark line-clamp-2"></p>
+                </div>
 
-    statsData.sort((a, b) => {
-        let dirMultiplier = sortConfig.direction === 'asc' ? 1 : -1;
+                <div id="stats-card" class="mb-8 p-4 bg-subtle-light/50 dark:bg-subtle-dark/50 rounded-lg sm:rounded-xl border border-subtle-light dark:border-subtle-dark text-center shadow-sm">
+                    <p id="stats-sentence" class="text-sm sm:text-base font-medium opacity-90"></p>
+                </div>
 
-        if (sortConfig.key === 'harf') {
-            return a.harf.localeCompare(b.harf, 'tr') * dirMultiplier;
-        } else if (sortConfig.key === 'toplam') {
-            if (b.toplam !== a.toplam) {
-                return (b.toplam - a.toplam) * dirMultiplier;
-            }
-            if (b.başta !== a.başta) {
-                return (b.başta - a.başta) * dirMultiplier;
-            }
-            return a.harf.localeCompare(b.harf, 'tr');
-        } else if (sortConfig.key === 'başta') {
-            if (b.başta !== a.başta) {
-                return (b.başta - a.başta) * dirMultiplier;
-            }
-            if (b.toplam !== a.toplam) {
-                return (b.toplam - a.toplam) * dirMultiplier;
-            }
-            return a.harf.localeCompare(b.harf, 'tr');
-        }
-        return 0;
-    });
+                <div id="result" class="mb-8 md:mb-12"></div>
+            </div>
+        </main>
+    </div>
 
-    const t_harf = isGreek ? convertToGreek('Harf') : 'Harf';
-    const t_basta = isGreek ? convertToGreek('Başta') : 'Başta';
-    const t_toplam = isGreek ? convertToGreek('Toplam') : 'Toplam';
-    
-    container.innerHTML = `<div class="col-span-full mb-8 flex justify-center items-center select-none"><div class="inline-flex items-center bg-subtle-light dark:bg-subtle-dark p-1.5 rounded-2xl border border-subtle-light dark:border-subtle-dark shadow-sm gap-2"><div class="flex gap-1"><button onclick="setSortKey('harf')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${sortConfig.key === 'harf' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_harf}</button><button onclick="setSortKey('başta')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${sortConfig.key === 'başta' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_basta}</button><button onclick="setSortKey('toplam')" class="px-4 py-2 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${sortConfig.key === 'toplam' ? 'bg-primary text-white shadow-md' : 'opacity-50 hover:opacity-100'}">${t_toplam}</button></div><div class="h-8 w-[1px] bg-foreground-light/10 dark:bg-foreground-dark/10 mx-1"></div><button onclick="toggleSortDirection()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-primary text-white shadow-md"><span class="text-xl font-bold">${sortConfig.direction === 'asc' ? '↓' : '↑'}</span></button></div></div>`;
-    
-    statsData.forEach(item => {
-        const box = document.createElement('div'); 
-        box.className = "bg-subtle-light dark:bg-subtle-dark rounded-xl border border-subtle-light dark:border-subtle-dark overflow-hidden shadow-sm select-none hover:border-primary transition-all flex flex-col h-full cursor-pointer group";
-        box.onclick = () => showKelimelerPage(item.harf);
-        box.innerHTML = `<div class="bg-primary group-hover:opacity-90 text-white text-center py-2 font-bold text-xl transition-opacity">${isGreek ? convertToGreek(item.harf) : item.harf}</div><div class="flex divide-x divide-subtle-light dark:divide-subtle-dark text-center"><div class="flex-1 py-3 leading-tight"><p class="text-[10px] opacity-50 uppercase font-bold mb-1">${t_basta}</p><p class="text-lg font-bold text-primary">${item.başta}</p><p class="text-[11px] opacity-70 mt-0.5">%${item.baştaPct}</p></div><div class="flex-1 py-3 leading-tight"><p class="text-[10px] opacity-50 uppercase font-bold mb-1">${t_toplam}</p><p class="text-lg font-bold">${item.toplam}</p><p class="text-[11px] opacity-70 mt-0.5">%${item.toplamPct}</p></div></div>`;
-        container.appendChild(box);
-    });
-}
-function setSortKey(k) { sortConfig.key = k; renderAlphabetStats(); }
-function toggleSortDirection() { sortConfig.direction = sortConfig.direction === 'asc' ? 'desc' : 'asc'; renderAlphabetStats(); }
+    <!-- ==================== QUIZ MODAL (Tur İçi 3 Can) ==================== -->
+    <div id="orum-quiz-modal" class="fixed inset-0 z-50 bg-background-light dark:bg-background-dark flex flex-col hidden">
+        <div class="border-b border-subtle-light dark:border-subtle-dark px-4 sm:px-8 py-4">
+            <div class="max-w-3xl mx-auto flex items-center gap-4">
+                <button onclick="closeOrumQuiz()" class="p-2 rounded-full hover:bg-subtle-light dark:hover:bg-subtle-dark transition-colors" title="Kapat">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+                <div class="flex-1 h-3 bg-subtle-light dark:bg-subtle-dark rounded-full overflow-hidden">
+                    <div id="orum-quiz-progress" class="h-full w-0 bg-primary rounded-full transition-all duration-300"></div>
+                </div>
+                <div class="inline-flex items-center gap-1.5 font-bold text-red-500">
+                    <span>❤️</span>
+                    <span id="orum-quiz-hearts">3</span>
+                </div>
+            </div>
+        </div>
 
-function renderAlphabet() {
-    const list = document.getElementById('alphabet-list'); if (!list) return;
-    list.innerHTML = ""; list.className = "grid grid-cols-5 md:grid-cols-10 gap-2 justify-items-center";
-    customAlphabet.forEach(harf => {
-        if(harf === " ") return;
-        const btn = document.createElement('button');
-        const isActive = currentSelectedLetter === harf;
-        btn.className = `w-10 h-10 flex items-center justify-center font-bold rounded transition-all select-none ${isActive ? 'bg-primary text-white shadow-md scale-110' : 'bg-subtle-light/50 dark:bg-subtle-dark hover:bg-primary hover:text-white'}`;
-        btn.innerText = isGreek ? convertToGreek(harf) : harf;
-        btn.onclick = () => { 
-            currentSelectedLetter = harf; 
-            currentLetterPage = 0;
-            document.getElementById('result').innerHTML = ''; 
-            renderAlphabet(); 
-            showLetterResults(harf, 0); 
-        };
-        list.appendChild(btn);
-    });
-}
+        <div class="flex-1 overflow-y-auto px-4 sm:px-8 py-8 sm:py-12">
+            <div id="orum-quiz-body" class="max-w-2xl mx-auto space-y-6 animate-fade-in"></div>
+        </div>
 
-function showLetterResults(harf, page, showAll = false) {
-    currentLetterPage = page;
-    const resultsDiv = document.getElementById('letter-results'); const pagDiv = document.getElementById('alphabet-pagination');
-    resultsDiv.innerHTML = ""; pagDiv.innerHTML = "";
-    const filtered = allWords.filter(w => w.Sözcük && normalizeString(w.Sözcük).startsWith(normalizeString(harf))).sort((a,b) => a.Sözcük.localeCompare(b.Sözcük, 'tr'));
-    const start = page * PAGE_SIZE; const end = showAll ? filtered.length : start + PAGE_SIZE;
-    filtered.slice(start, end).forEach(item => {
-        const b = document.createElement('button'); b.className = "text-left p-3 rounded bg-white/5 border border-subtle-light dark:border-subtle-dark hover:border-primary transition-all truncate font-semibold text-sm select-none text-foreground-light dark:text-foreground-dark shadow-sm";
-        b.innerText = isGreek ? convertToGreek(item.Sözcük) : item.Sözcük;
-        b.onclick = () => selectWord(item, item.Sözcük, false, null, false); 
-        resultsDiv.appendChild(b);
-    });
-    if (filtered.length > 0) {
-        pagDiv.classList.remove('hidden');
-        if (!showAll && filtered.length > PAGE_SIZE) {
-            for (let i = 0; i < Math.ceil(filtered.length / PAGE_SIZE); i++) {
-                const pBtn = document.createElement('button'); pBtn.className = `w-10 h-10 flex items-center justify-center rounded font-bold transition-all select-none ${i === page ? 'bg-primary text-white' : 'bg-subtle-light/50 dark:bg-subtle-dark hover:bg-primary/20'}`;
-                pBtn.innerText = i + 1; pBtn.onclick = () => { showLetterResults(harf, i); };
-                pagDiv.appendChild(pBtn);
-            }
-        }
-    }
-}
+        <div id="orum-quiz-footer" class="border-t border-subtle-light dark:border-subtle-dark bg-subtle-light/50 dark:bg-subtle-dark/50 px-4 sm:px-8 py-4">
+            <div class="max-w-3xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div id="orum-quiz-feedback" class="text-center sm:text-left">
+                    <div id="orum-quiz-feedback-title" class="font-bold text-lg"></div>
+                    <div id="orum-quiz-feedback-sub" class="text-sm opacity-85"></div>
+                </div>
+                <button id="orum-quiz-action-btn" onclick="triggerOrumQuizAction()" disabled class="w-full sm:w-auto px-8 py-3 rounded-xl font-bold bg-primary text-white border-b-4 border-[#0d73a8] disabled:opacity-40 disabled:cursor-not-allowed transition-all">
+                    Kontrol Et
+                </button>
+            </div>
+        </div>
+    </div>
 
-function toggleFeedbackForm() { 
-    const modal = document.getElementById('feedbackModal');
-    modal.classList.toggle('hidden');
-    
-    const messageInput = document.getElementById('feedback-message');
-    const contactInput = document.getElementById('feedback-contact');
+    <div id="feedbackModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 hidden">
+        <div class="bg-white dark:bg-subtle-dark w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-subtle-light dark:border-subtle-dark p-6 relative animate-fade-in">
+            <button class="absolute top-4 right-4 p-2 rounded-full hover:bg-background-light dark:hover:bg-background-dark transition-colors" onclick="toggleFeedbackForm()">
+                <svg class="w-6 h-6 text-muted-light dark:text-muted-dark" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+            <h2 class="text-2xl font-bold mb-6 text-primary" data-key="feedback_title">Geri Bildirim</h2>
+            <div class="space-y-4">
+                <div>
+                    <textarea id="feedback-message" rows="4" class="w-full p-3 bg-background-light dark:bg-background-dark border-0 rounded-xl focus:ring-2 focus:ring-primary focus:outline-none placeholder:text-muted-light dark:placeholder:text-muted-dark" placeholder="Mesajınız..." data-key="feedback_placeholder"></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold mb-1 text-foreground-light dark:text-foreground-dark" data-key="feedback_contact_label">Size Nasıl Ulaşabilirim?</label>
+                    <input type="text" id="feedback-contact" class="w-full p-3 bg-background-light dark:bg-background-dark border-0 rounded-xl focus:ring-2 focus:ring-primary focus:outline-none placeholder:text-muted-light dark:placeholder:text-muted-dark" placeholder="İsteğe bağlı" data-key="feedback_contact_placeholder">
+                </div>
+            </div>
+            <div class="flex gap-3 mt-6">
+                <button class="flex-1 px-4 py-3 rounded-xl font-bold bg-muted-light/20 dark:bg-muted-dark/20 hover:opacity-80 transition-opacity" onclick="toggleFeedbackForm()" data-key="feedback_cancel">İptal</button>
+                <button id="feedback-submit-btn" class="flex-1 px-4 py-3 rounded-xl font-bold bg-primary text-white hover:opacity-90 transition-opacity shadow-md" onclick="submitFeedback()" data-key="feedback_send">Gönder</button>
+            </div>
+        </div>
+    </div>
 
-    if (!modal.classList.contains('hidden')) {
-        messageInput.value = '';
-        contactInput.value = '';
-        messageInput.placeholder = isGreek ? convertToGreek("Mesajınız...") : "Mesajınız...";
-        contactInput.placeholder = isGreek ? convertToGreek("İsteğe bağlı") : "İsteğe bağlı";
-    }
-}
+    <div id="notificationModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 hidden">
+        <div class="bg-white dark:bg-subtle-dark w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden border border-subtle-light dark:border-subtle-dark p-6 text-center animate-fade-in">
+            <h3 id="notificationTitle" class="text-xl font-bold text-primary mb-3">Bilgilendirme</h3>
+            <p id="notificationMessage" class="text-base text-foreground-light dark:text-foreground-dark mb-6 leading-relaxed"></p>
+            <button onclick="closeNotification()" class="w-full px-5 py-3 rounded-xl font-bold bg-primary text-white hover:opacity-90 transition-opacity shadow-md">Tamam</button>
+        </div>
+    </div>
 
-function submitFeedback() {
-    const message = document.getElementById('feedback-message').value.trim();
-    const contact = document.getElementById('feedback-contact').value.trim();
-    const scriptURL = 'https://script.google.com/macros/s/AKfycbww1GhijmHLc81d6-K7lp6muodrlxk_PKm71S1inisYwZ_sAPgBj5l5iondTPTShZnV/exec';
-
-    if (!message) { 
-        showNotification("Lütfen bir mesaj yazın.", "Uyarı"); 
-        return; 
-    }
-
-    const btn = document.getElementById('feedback-submit-btn');
-    btn.disabled = true; btn.innerText = "Gönderiliyor...";
-
-    const params = new URLSearchParams();
-    params.append('message', message);
-    params.append('contact', "'" + contact);
-
-    fetch(scriptURL, { 
-        method: 'POST', 
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: params.toString() 
-    })
-    .then(() => { 
-        showNotification("Geri bildiriminiz başarıyla iletildi. Teşekkür ederiz!", "Başarılı"); 
-        toggleFeedbackForm(); 
-    })
-    .catch(() => { 
-        showNotification("Bir sorun oluştu, lütfen daha sonra tekrar deneyiniz.", "Hata"); 
-    })
-    .finally(() => { 
-        btn.disabled = false; 
-        btn.innerText = "Gönder"; 
-    });
-}
-
-function renderRandomWord(pickNew = true) {
-    const validWords = allWords.filter(w => w.Sözcük && w.Sözcük.trim() !== "" && w.Açıklama && w.Açıklama.trim() !== "");
-    if (validWords.length === 0) return;
-    
-    if (pickNew || !currentRandomWord) {
-        const randomIndex = Math.floor(Math.random() * validWords.length);
-        currentRandomWord = validWords[randomIndex];
-    }
-    
-    const card = document.getElementById('random-word-card');
-    const titleEl = document.getElementById('random-word-title');
-    const descEl = document.getElementById('random-word-desc');
-    
-    if (!card || !titleEl || !descEl) return;
-    
-    const displayWord = isGreek ? convertToGreek(currentRandomWord.Sözcük) : currentRandomWord.Sözcük;
-    const displayDesc = isGreek ? convertToGreek(currentRandomWord.Açıklama) : currentRandomWord.Açıklama;
-    
-    titleEl.textContent = displayWord;
-    descEl.textContent = displayDesc;
-    
-    card.onclick = () => selectWord(currentRandomWord, currentRandomWord.Sözcük, false, null, false);
-}
-
-function calculateStats() {
-    const s = document.getElementById('stats-sentence'); 
-    if (!s) return;
-    const valid = allWords.filter(r => r.Sözcük && r.Sözcük.trim() !== "");
-    const eCount = valid.length; let tWord = 0;
-    valid.forEach(r => { tWord += 1; if (r['Eş Anlamlılar']) tWord += r['Eş Anlamlılar'].split(',').filter(x => x.trim() !== '').length; });
-    let sent = `Şu an bu sözlükte ${eCount} madde altında toplam ${tWord} kelime bulunmaktadır.`;
-    if (isGreek) sent = convertToGreek(sent);
-    s.innerHTML = sent.replace(eCount, `<span class="text-primary font-bold">${eCount}</span>`).replace(tWord, `<span class="text-primary font-bold">${tWord}</span>`);
-}
-
-function normalizeString(str) { return str ? str.toLocaleLowerCase('tr-TR') : ''; }
-function convertToGreek(str) { if(!str) return ""; return str.split('').map(char => latinToGreekMap[char] || char).join(''); }
-
-function updateText(lang) { 
-    document.querySelectorAll('[data-key]').forEach(el => { 
-        const key = el.getAttribute('data-key'); 
-        if (translations['tr'][key]) { 
-            let f = translations['tr'][key]; 
-            if (lang === 'gr') f = convertToGreek(f); 
-            if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') el.placeholder = f; 
-            else el.textContent = f; 
-        } 
-    }); 
-    calculateStats(); 
-}
-
-function toggleMobileMenu() { document.getElementById('mobile-menu').classList.toggle('hidden'); }
-
-async function fetchWords() { 
-    const url = `https://opensheet.elk.sh/1R01aIajx6dzHlO-KBiUXUmld2AEvxjCQkUTFGYB3EDM/Sözlük`; 
-    try { 
-        const res = await fetch(url); allWords = await res.json(); 
-        initButtons(); setupSearch(); calculateStats(); renderRandomWord(true); updateText('tr');
-    } catch (e) { console.error(e); } 
-}
-fetchWords();
+    <script src="script.js"></script>
+</body>
+</html>
