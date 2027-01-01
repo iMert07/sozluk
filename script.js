@@ -1178,7 +1178,7 @@ function showLearnPage(fromHash = false) {
     document.getElementById('alphabet-guide-panel')?.classList.add('hidden');
     document.querySelectorAll('#learn-section button').forEach(btn => {
         const txt = (btn.textContent || '').toLocaleLowerCase('tr-TR');
-        if (txt.includes('alfabe rehberi') || txt.includes('sınırsız')) {
+        if (txt.includes('alfabe rehberi') || txt.includes('sınırsız') || txt.includes('ilerlemeyi sıfırla') || txt.includes('sıfırla')) {
             btn.classList.add('hidden');
         }
     });
@@ -1211,21 +1211,21 @@ function renderEndlessTestsBar() {
     if (!bar) {
         bar = document.createElement('div');
         bar.id = 'orum-endless-tests-bar';
-        bar.className = 'mb-8';
+        bar.className = 'mb-4';
         pathContainer.parentElement.insertBefore(bar, pathContainer);
     }
 
     const unlocked = isTestsUnlocked();
     bar.innerHTML = `
-        <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center justify-between mb-2">
             <h3 class="text-sm font-bold uppercase tracking-wider text-primary">Sürekli Yapılabilir Testler</h3>
             <span class="text-xs font-bold ${unlocked ? 'text-green-600' : 'text-muted-light dark:text-muted-dark'}">
                 ${unlocked ? 'Açık' : 'Kilitli'}
             </span>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             ${ENDLESS_TESTS.map(t => `
-                <button type="button" data-test-key="${t.key}" class="orum-endless-btn p-4 rounded-xl border-2 text-left transition-all flex flex-col gap-1 ${unlocked ? 'bg-subtle-light dark:bg-subtle-dark border-subtle-light dark:border-subtle-dark hover:border-primary shadow-sm cursor-pointer' : 'bg-subtle-light/40 dark:bg-subtle-dark/40 border-subtle-light/50 dark:border-subtle-dark/50 opacity-60 cursor-not-allowed'}">
+                <button type="button" data-test-key="${t.key}" class="orum-endless-btn p-3 rounded-xl border-2 text-left transition-all flex flex-col gap-1 ${unlocked ? 'bg-subtle-light dark:bg-subtle-dark border-subtle-light dark:border-subtle-dark hover:border-primary shadow-sm cursor-pointer' : 'bg-subtle-light/40 dark:bg-subtle-dark/40 border-subtle-light/50 dark:border-subtle-dark/50 opacity-60 cursor-not-allowed'}">
                     <div class="flex items-center justify-between">
                         <span class="w-8 h-8 rounded-lg bg-primary/15 text-primary font-bold flex items-center justify-center text-base">${t.icon}</span>
                         <span class="text-[11px] font-bold text-primary">${t.ptsLabel}</span>
@@ -1370,11 +1370,12 @@ function pickSameTypeDistractors(targetObj, pool, count = 3) {
 function formatColoredLetterNote(lat, gr, intl = null) {
     const trSpan = `<span class="text-red-600 dark:text-red-400 font-bold">${lat}</span>`;
     const orSpan = `<span class="text-blue-600 dark:text-blue-400 font-bold">${gr}</span>`;
+    const arrow = (sym) => `<span class="text-black dark:text-white font-bold mx-1">${sym}</span>`;
     if (intl) {
         const latSpan = `<span class="text-amber-600 dark:text-amber-400 font-bold">${intl}</span>`;
-        return `${trSpan} → ${orSpan} → ${latSpan}`;
+        return `${trSpan}${arrow('→')}${orSpan}${arrow('→')}${latSpan}`;
     }
-    return `${trSpan} ↔ ${orSpan}`;
+    return `${trSpan}${arrow('↔')}${orSpan}`;
 }
 
 function buildOrumLetterQuestion(lat, allOrumLetters) {
